@@ -7,22 +7,22 @@
 
 #include "core/markdown_parser.h"
 
-// The inline level of the Markdown converter: the nodes that the inline
-// content of a block is made of. Internal header: it is not a part of the
-// interface of the core library.
+// Встроенный уровень конвертера Markdown: узлы, из которых состоит
+// встроенное содержимое блока. Внутренний заголовок: он не входит в
+// интерфейс библиотеки core.
 namespace mdeditor::md {
 
 struct InlineNode {
     enum class Type {
-        Text,        // literal: the characters of the text. No markup is left in them.
-        Code,        // literal: the code.
-        SoftBreak,   // A line break inside a paragraph.
-        HardBreak,   // A line break that also breaks the line in the output.
-        RawHtml,     // literal: the HTML as it is written.
-        Emphasis,    // level: 1 is <em> and 2 is <strong>.
+        Text,        // literal: символы текста. Разметки в них не остаётся.
+        Code,        // literal: код.
+        SoftBreak,   // Разрыв строки внутри абзаца.
+        HardBreak,   // Разрыв строки, который также разрывает строку в выводе.
+        RawHtml,     // literal: HTML, как он был написан.
+        Emphasis,    // level: 1 — это <em>, 2 — это <strong>.
         Strikethrough,
-        Link,        // destination and title. The children are the text of the link.
-        Image,       // destination and title. The children are the alternate text.
+        Link,        // destination и title. Дети — текст ссылки.
+        Image,       // destination и title. Дети — альтернативный текст.
     };
 
     Type type = Type::Text;
@@ -38,8 +38,8 @@ struct InlineNode {
     InlineNode* next = nullptr;
 };
 
-// A tree of inline nodes. The tree owns all of its nodes, wherever in the
-// tree they are.
+// Дерево встроенных узлов. Деревом владеют все его узлы, где бы в дереве
+// они ни находились.
 class InlineTree {
 public:
     InlineTree();
@@ -47,18 +47,18 @@ public:
     InlineTree(const InlineTree&) = delete;
     InlineTree& operator=(const InlineTree&) = delete;
 
-    // The node that the content of the block belongs to.
+    // Узел, к которому относится содержимое блока.
     InlineNode* root() { return &root_; }
     const InlineNode* root() const { return &root_; }
 
     InlineNode* create(InlineNode::Type type, const QString& literal = QString());
     static void appendChild(InlineNode* parent, InlineNode* node);
     static void insertAfter(InlineNode* position, InlineNode* node);
-    // Detaches the node from its parent. The tree keeps owning it.
+    // Отсоединяет узел от его родителя. Дерево продолжает им владеть.
     static void unlink(InlineNode* node);
-    // Moves the nodes that follow first in its list up to last (not included)
-    // to the children of the container. All the nodes that follow first are
-    // moved when last is null.
+    // Перемещает узлы, которые следуют в его списке от first до last (не
+    // включительно), в дети контейнера. Все узлы, которые следуют за first,
+    // перемещаются, когда last равен null.
     static void moveNodesBetween(InlineNode* first, InlineNode* last, InlineNode* container);
 
 private:
@@ -66,42 +66,45 @@ private:
     std::vector<std::unique_ptr<InlineNode>> nodes_;
 };
 
-// Scanners and helpers: markdown_inline_scan.cpp.
+// Сканеры и вспомогательные функции: markdown_inline_scan.cpp.
 bool decodeEntity(const QString& text, int position, QString* decoded, int* end);
 QString escapeHtml(const QString& text);
 QString encodeUrl(const QString& url);
 QString unescapeText(const QString& text);
-// The length of the name of an HTML tag that starts at position, or 0.
+// Длина имени HTML-тега, который начинается в позиции position, или 0.
 int tagNameLength(const QString& text, int position);
-// The length of the raw HTML construct that starts with '<' at position
-// (a tag, comment, processing instruction, declaration or CDATA section),
-// or 0 when there is none.
+// Длина конструкции сырого HTML, которая начинается с '<' в позиции position
+// (тег, комментарий, инструкция обработки, объявление или секция CDATA),
+// или 0, когда её нет.
 int htmlLength(const QString& text, int position);
-// The length of the autolink that starts with '<' at position, or 0. The
-// address gets the "mailto:" prefix when the autolink is an email address.
+// Длина автоссылки, которая начинается с '<' в позиции position, или 0. К
+// адресу добавляется префикс "mailto:", когда автоссылка — адрес
+// электронной почты.
 int autolinkLength(const QString& text, int position, bool* isEmail);
-// The length of the run of delimiter characters that starts at position, and
-// whether the run can open and close an emphasis.
+// Длина серии символов-разделителей, которая начинается в позиции position,
+// и то, может ли серия открывать и закрывать выделение.
 int delimiterRunLength(const QString& text, int position, bool* canOpen, bool* canClose);
-// The destination of a link that starts at position: in angle brackets or a
-// sequence of characters without whitespace. Returns its length, or -1 when
-// there is no destination.
+// Адрес ссылки, который начинается в позиции position: в угловых скобках или
+// последовательность символов без пробельных. Возвращает его длину, или -1,
+// когда адреса нет.
 int scanLinkDestination(const QString& text, int position, QString* destination);
-// The length of the title of a link that starts at position: text in double
-// quotes, single quotes or parentheses. Returns 0 when there is no title.
+// Длина заголовка ссылки, который начинается в позиции position: текст в
+// двойных кавычках, одинарных кавычках или круглых скобках. Возвращает 0,
+// когда заголовка нет.
 int scanLinkTitle(const QString& text, int position);
-// The length of the link label "[label]" that starts at position, or 0. The
-// label is returned without the brackets and without the whitespace around it.
+// Длина метки ссылки "[label]", которая начинается в позиции position, или 0.
+// Метка возвращается без скобок и без пробельных символов вокруг неё.
 int scanLinkLabel(const QString& text, int position, QString* label);
-// The key that link labels are compared by: without whitespace around them,
-// with runs of whitespace collapsed to one space, and without case.
+// Ключ, по которому сравниваются метки ссылок: без пробельных символов
+// вокруг них, с цепочками пробельных символов, сжатыми до одного пробела,
+// и без учёта регистра.
 QString normalizeLabel(const QString& label);
 
-// The parser: markdown_inline_parse.cpp and the files next to it.
+// Разбор: markdown_inline_parse.cpp и файлы рядом с ним.
 void parseInlines(const QString& text, const InlineContext& context, InlineTree* tree);
-// The tree as HTML.
+// Дерево в виде HTML.
 QString renderInlineHtml(const InlineTree& tree);
-// The text of the node and of all that is inside it, without any markup.
+// Текст узла и всего, что внутри него, без всякой разметки.
 QString renderInlinePlainText(const InlineNode* node);
 
 }  // namespace mdeditor::md

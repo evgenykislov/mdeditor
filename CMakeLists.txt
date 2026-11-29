@@ -16,9 +16,20 @@ endif()
 include(CTest)
 include(GNUInstallDirs)
 
-# Qt 5.15 is the oldest version whose rich text engine knows Markdown
-# structures that the preview is made of.
-find_package(Qt5 5.15 REQUIRED COMPONENTS Widgets)
+# Qt 6 is preferred. Qt 5.15 is the oldest version whose rich text engine
+# knows the Markdown structures that the preview is made of. Pass
+# -DQT_VERSION_MAJOR=5 or =6 to choose it on a system where both are installed.
+if(NOT QT_VERSION_MAJOR)
+    find_package(Qt6 QUIET COMPONENTS Widgets)
+    if(Qt6_FOUND)
+        set(QT_VERSION_MAJOR 6 CACHE INTERNAL "The major version of Qt.")
+    else()
+        set(QT_VERSION_MAJOR 5 CACHE INTERNAL "The major version of Qt.")
+    endif()
+endif()
+find_package(Qt${QT_VERSION_MAJOR} 5.15 REQUIRED COMPONENTS Widgets)
+
+set(MDEDITOR_QT Qt${QT_VERSION_MAJOR})
 
 # Applies the compiler settings that are common for all the targets.
 function(mdeditor_configure_target target)
@@ -57,7 +68,7 @@ add_library(mdeditor_core STATIC
     src/core/rich_text_document.h
 )
 target_include_directories(mdeditor_core PUBLIC src)
-target_link_libraries(mdeditor_core PUBLIC Qt5::Gui)
+target_link_libraries(mdeditor_core PUBLIC ${MDEDITOR_QT}::Gui)
 mdeditor_configure_target(mdeditor_core)
 
 # The window of the program and its panels.
@@ -70,7 +81,7 @@ add_library(mdeditor_gui STATIC
     src/gui/markdown_preview.cpp
     src/gui/markdown_preview.h
 )
-target_link_libraries(mdeditor_gui PUBLIC mdeditor_core Qt5::Widgets)
+target_link_libraries(mdeditor_gui PUBLIC mdeditor_core ${MDEDITOR_QT}::Widgets)
 target_compile_definitions(mdeditor_gui PUBLIC MDEDITOR_VERSION="${PROJECT_VERSION}")
 mdeditor_configure_target(mdeditor_gui)
 

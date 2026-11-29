@@ -20,8 +20,8 @@ namespace mdeditor {
 
 MarkdownPreview::MarkdownPreview(QWidget* parent) : QTextBrowser(parent) {
     setObjectName(QStringLiteral("markdownPreview"));
-    // The links are opened by the panel itself: a relative address stands for
-    // a file next to the Markdown file.
+    // Ссылки открываются самой панелью: относительный адрес означает файл
+    // рядом с файлом Markdown.
     setOpenLinks(false);
     setOpenExternalLinks(false);
     connect(this, &QTextBrowser::anchorClicked, this, &MarkdownPreview::openLink);
@@ -60,7 +60,7 @@ void MarkdownPreview::changeZoom(int steps) {
 
 void MarkdownPreview::render() {
     placeholder_->setVisible(markdown_.trimmed().isEmpty());
-    // The place that the reader looks at stays in view.
+    // Место, на которое смотрит читатель, остаётся в поле зрения.
     const int scroll = verticalScrollBar()->value();
 
     TextStyle style = style_;
@@ -69,8 +69,8 @@ void MarkdownPreview::render() {
     setDocument(made.release());
     fitImages();
 
-    // The layout has to know the length of the document before the scroll
-    // position can be set.
+    // Вёрстка должна знать длину документа, прежде чем можно будет задать
+    // позицию прокрутки.
     document()->documentLayout()->documentSize();
     verticalScrollBar()->setValue(scroll);
 }
@@ -84,12 +84,12 @@ void MarkdownPreview::fitImages() {
 void MarkdownPreview::resizeEvent(QResizeEvent* event) {
     QTextBrowser::resizeEvent(event);
     placeholder_->setGeometry(viewport()->rect().adjusted(24, 24, -24, -24));
-    // The images are fitted again: the panel has become wider or narrower.
+    // Изображения подгоняются заново: панель стала шире или уже.
     fitImages();
 }
 
 void MarkdownPreview::wheelEvent(QWheelEvent* event) {
-    // The wheel with Ctrl changes the size of the text.
+    // Колесо с Ctrl меняет размер текста.
     if (event->modifiers() & Qt::ControlModifier) {
         changeZoom(event->angleDelta().y() > 0 ? 1 : -1);
         event->accept();
@@ -99,7 +99,7 @@ void MarkdownPreview::wheelEvent(QWheelEvent* event) {
 }
 
 void MarkdownPreview::openLink(const QUrl& link) {
-    // The links inside the document are not used: the document has no anchors.
+    // Ссылки внутри документа не используются: в документе нет якорей.
     if (link.toString().startsWith(QLatin1Char('#'))) return;
     QUrl target = link;
     if (link.isRelative() && !sourceDirectory_.isEmpty()) {

@@ -4,7 +4,7 @@
 
 namespace mdeditor::md {
 
-// ---- The tree of nodes ----
+// ---- Дерево узлов ----
 
 InlineTree::InlineTree() = default;
 InlineTree::~InlineTree() = default;
@@ -19,7 +19,7 @@ InlineNode* InlineTree::create(InlineNode::Type type, const QString& literal) {
 }
 
 void InlineTree::appendChild(InlineNode* parent, InlineNode* node) {
-    // A node that is in a list already leaves it first.
+    // Узел, который уже находится в списке, сначала покидает его.
     unlink(node);
     node->parent = parent;
     node->previous = parent->lastChild;
@@ -33,7 +33,7 @@ void InlineTree::appendChild(InlineNode* parent, InlineNode* node) {
 }
 
 void InlineTree::insertAfter(InlineNode* position, InlineNode* node) {
-    // A node that is in a list already leaves it first.
+    // Узел, который уже находится в списке, сначала покидает его.
     unlink(node);
     node->parent = position->parent;
     node->previous = position;
@@ -75,9 +75,9 @@ void InlineTree::moveNodesBetween(InlineNode* first, InlineNode* last, InlineNod
 
 namespace {
 
-// Whether the character makes the parser stop a run of plain text. The colon
-// is where the autolinks with a scheme are recognized, and 'w' is where the
-// autolinks that start with "www." are.
+// Останавливает ли символ разборщика цепочку простого текста. Двоеточие —
+// то место, где распознаются автоссылки со схемой, а 'w' — то, где
+// распознаются автоссылки, начинающиеся с "www.".
 bool isSpecial(QChar character) {
     return character == u'\n' || character == u'\r' ||
            QStringLiteral("\\`&_*[]<!~:w").contains(character);
@@ -185,11 +185,11 @@ void InlineParser::parseOne() {
         if (c == u':' && matchUrlAutolink()) break;
         Q_FALLTHROUGH();
     default: {
-        // A run of plain text up to the next character that has a meaning.
+        // Цепочка простого текста до следующего символа, который имеет значение.
         int end = position_ + 1;
         while (end < text_.size() && !isSpecial(text_.at(end))) ++end;
         QString literal = text_.mid(position_, end - position_);
-        // The whitespace at the end of a line is not a part of the text.
+        // Пробельные символы в конце строки не являются частью текста.
         if (end == text_.size() || text_.at(end) == u'\n') literal = rtrimmed(literal);
         append(InlineNode::Type::Text, literal);
         position_ = end;
@@ -199,11 +199,11 @@ void InlineParser::parseOne() {
 }
 
 void InlineParser::handleNewline() {
-    // Two spaces at the end of the line make a hard line break.
+    // Два пробела в конце строки дают жёсткий разрыв строки.
     const bool isHard = position_ >= 2 && text_.at(position_ - 1) == u' ' &&
                         text_.at(position_ - 2) == u' ';
     ++position_;
-    // The whitespace at the beginning of the next line is not a part of the text.
+    // Пробельные символы в начале следующей строки не являются частью текста.
     while (position_ < text_.size() &&
            (text_.at(position_) == u' ' || text_.at(position_) == u'\t')) {
         ++position_;
@@ -217,7 +217,7 @@ void InlineParser::handleBackticks() {
     while (runEnd < size && text_.at(runEnd) == u'`') ++runEnd;
     const int runLength = runEnd - position_;
     const int closing = codeSpanEnd(text_, runEnd, runLength);
-    // Without a closing run the backticks are plain text.
+    // Без закрывающей цепочки обратные кавычки остаются простым текстом.
     if (closing == -1) {
         append(InlineNode::Type::Text, text_.mid(position_, runLength));
         position_ = runEnd;
@@ -225,8 +225,8 @@ void InlineParser::handleBackticks() {
     }
     QString code = text_.mid(runEnd, closing - runEnd);
     code.replace(u'\n', u' ');
-    // A space is removed from both ends when the code has them and is not
-    // made of spaces only.
+    // Пробел убирается с обоих концов, когда код имеет его и не состоит из
+    // одних пробелов.
     if (code.size() >= 2 && code.startsWith(u' ') && code.endsWith(u' ') &&
         !code.trimmed().isEmpty()) {
         code = code.mid(1, code.size() - 2);
@@ -239,7 +239,7 @@ void InlineParser::handleBackslash() {
     const int size = text_.size();
     if (position_ + 1 < size) {
         const QChar next = text_.at(position_ + 1);
-        // A backslash at the end of a line is a hard line break.
+        // Обратная косая черта в конце строки является жёстким разрывом строки.
         if (next == u'\n') {
             position_ += 2;
             while (position_ < size &&
@@ -249,7 +249,7 @@ void InlineParser::handleBackslash() {
             append(InlineNode::Type::HardBreak);
             return;
         }
-        // A backslash escapes an ASCII punctuation character.
+        // Обратная косая черта экранирует знак препинания ASCII.
         const uint code = next.unicode();
         const bool isPunctuation = (code >= 0x21 && code <= 0x2F) || (code >= 0x3A && code <= 0x40) ||
                                    (code >= 0x5B && code <= 0x60) || (code >= 0x7B && code <= 0x7E);
@@ -266,7 +266,7 @@ void InlineParser::handleBackslash() {
 void InlineParser::handleEntity() {
     QString decoded;
     int end = 0;
-    // A character reference that is not complete or is not known is plain text.
+    // Символьная ссылка, которая не завершена или неизвестна, остаётся простым текстом.
     if (decodeEntity(text_, position_, &decoded, &end)) {
         append(InlineNode::Type::Text, decoded);
         position_ = end;
@@ -281,9 +281,9 @@ void InlineParser::handlePointyBrace() {
     ++position_;
     bool isEmail = false;
     const int autolink = autolinkLength(text_, start, &isEmail);
-    // An autolink in angle brackets: the address is both the destination and the text of the link.
+    // Автоссылка в угловых скобках: адрес является и адресом перехода, и текстом ссылки.
     if (autolink > 0) {
-        // The angle brackets are not a part of the address: the position is already after the opening one.
+        // Угловые скобки не являются частью адреса: позиция уже стоит после открывающей.
         const QString address = text_.mid(position_, autolink - 2);
         position_ = start + autolink;
         InlineNode* link = appendLink(isEmail ? QStringLiteral("mailto:") + address : address);
@@ -305,7 +305,7 @@ void InlineParser::handleDelimiter(QChar character) {
     const int length = delimiterRunLength(text_, position_, &canOpen, &canClose);
     InlineNode* node = append(InlineNode::Type::Text, text_.mid(position_, length));
     position_ += length;
-    // A strikethrough is made by runs of exactly two tildes.
+    // Зачёркивание создаётся сериями ровно из двух тильд.
     const bool isDelimiter = character != u'~' || length == 2;
     if (isDelimiter && (canOpen || canClose)) {
         pushDelimiter(node, character, length, canOpen, canClose);

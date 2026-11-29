@@ -4,16 +4,17 @@
 
 namespace mdeditor {
 
-// A standalone HTML page with the rendered Markdown inside. The page carries
-// its own style sheet and does not depend on any other file.
+// Автономная HTML-страница с отрендеренным Markdown внутри. Страница несёт
+// свою собственную таблицу стилей и не зависит ни от какого другого файла.
 QString wrapHtmlPage(const QString& bodyHtml, const QString& title);
 
-// The style sheet of the page for web browsers.
+// Таблица стилей страницы для веб-браузеров.
 QString webStyleSheet();
 
-// The style sheet for the rich text engine of Qt, which draws the preview and
-// makes the PDF export. The engine understands only a part of CSS, so the
-// page gets a style sheet of its own. codeFontFamily is the font of the code.
+// Таблица стилей для движка форматированного текста Qt, который рисует
+// предпросмотр и делает экспорт в PDF. Движок понимает лишь часть CSS,
+// поэтому страница получает таблицу стилей своей собственной.
+// codeFontFamily — шрифт кода.
 QString richTextStyleSheet(const QString& codeFontFamily);
 
 }  // namespace mdeditor

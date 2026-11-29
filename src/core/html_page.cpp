@@ -48,8 +48,8 @@ input[type="checkbox"] { margin: 0 0.4em 0 0; }
 }
 
 QString richTextStyleSheet(const QString& codeFontFamily) {
-    // The family goes into the style sheet as a quoted name: the characters
-    // that would end the name are not a part of it.
+    // Семейство шрифтов попадает в таблицу стилей как имя в кавычках:
+    // символы, которые могли бы закончить имя, не являются его частью.
     QString family = codeFontFamily;
     family.remove(QChar(u'"'));
     family.remove(QChar(u'\\'));

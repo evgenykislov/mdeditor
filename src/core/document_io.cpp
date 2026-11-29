@@ -32,10 +32,10 @@ namespace {
 
 QString decodeText(const QByteArray& bytes) {
     QByteArray contents = bytes;
-    // The byte order mark is not a part of the text.
+    // Маркер порядка байтов не является частью текста.
     if (contents.startsWith(QByteArrayLiteral("\xEF\xBB\xBF"))) contents.remove(0, 3);
-    // The text is UTF-8 when it turns back into the same bytes. A file in
-    // another encoding is read in the encoding of the system.
+    // Текст является UTF-8, когда он превращается обратно в те же байты.
+    // Файл в другой кодировке читается в кодировке системы.
     QString text = QString::fromUtf8(contents);
     if (text.toUtf8() != contents) text = QString::fromLocal8Bit(contents);
     text.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
@@ -43,8 +43,8 @@ QString decodeText(const QByteArray& bytes) {
     return text;
 }
 
-// Writes the bytes to the file so that the old content stays there when the
-// writing fails.
+// Записывает байты в файл так, чтобы старое содержимое оставалось на месте,
+// когда запись не удалась.
 void writeFile(const QString& path, const QByteArray& contents) {
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly)) {
@@ -59,8 +59,8 @@ void writeFile(const QString& path, const QByteArray& contents) {
     }
 }
 
-// Makes the paths of the images in the HTML relative to another directory, so
-// that the images are found where the HTML is saved.
+// Делает пути изображений в HTML относительными к другому каталогу, чтобы
+// изображения были найдены там, куда сохранён HTML.
 QString redirectImages(const QString& html, const QString& sourceDirectory,
                        const QString& outputDirectory) {
     const QRegularExpression image(QStringLiteral("<img src=\"([^\"]*)\""));
@@ -71,7 +71,7 @@ QString redirectImages(const QString& html, const QString& sourceDirectory,
         const QRegularExpressionMatch found = match.next();
         result += html.mid(position, found.capturedStart(1) - position);
         const QString source = found.captured(1);
-        // An address with a scheme, or an absolute path, is left as it is.
+        // Адрес со схемой или абсолютный путь остаётся как есть.
         const QString path = QUrl::fromPercentEncoding(source.toUtf8());
         const bool isRelative = QUrl(source).scheme().isEmpty() && !QDir::isAbsolutePath(path);
         result += isRelative
@@ -123,7 +123,7 @@ QString DocumentIO::renderHtml(const QString& markdown, const QString& sourceDir
 void DocumentIO::exportHtml(const QString& path, const QString& markdown,
                             const QString& sourceDirectory) {
     const QString directory = QFileInfo(path).absolutePath();
-    // When the document has no heading of the first level, the page is named after its file.
+    // Когда у документа нет заголовка первого уровня, страница называется по имени своего файла.
     writeFile(path, renderHtml(markdown, sourceDirectory, directory,
                                QFileInfo(path).completeBaseName())
                   .toUtf8());
@@ -131,9 +131,9 @@ void DocumentIO::exportHtml(const QString& path, const QString& markdown,
 
 void DocumentIO::exportPdf(const QString& path, const QString& markdown,
                            const QString& sourceDirectory, ImageCache* images) {
-    // The PDF is made next to its destination and is put there only when it
-    // is complete. When the export fails, the file that may be there stays
-    // as it is.
+    // PDF создаётся рядом со своим местом назначения и кладётся туда, только
+    // когда он готов целиком. Когда экспорт не удался, файл, который мог там
+    // быть, остаётся как есть.
     const QString directory = QFileInfo(path).absolutePath();
     QTemporaryFile temporary(QDir(directory).filePath(QStringLiteral(".mdeditor-XXXXXX.pdf")));
     temporary.setAutoRemove(true);
@@ -149,18 +149,18 @@ void DocumentIO::exportPdf(const QString& path, const QString& markdown,
     auto document = createRichTextDocument(markdown, sourceDirectory, defaultTextStyle(), images);
     {
         QPdfWriter pdf(temporaryPath);
-        // The function that prints the document puts margins of two
-        // centimeters of its own around the text. The writer gets margins of
-        // two millimeters only: the page has margins of a little more than
-        // two centimeters, and the page number has its place under the text.
+        // Функция печати документа сама окружает текст полями в два
+        // сантиметра. Писателю задаются поля всего в два миллиметра: у
+        // страницы есть поля чуть больше двух сантиметров, и номер страницы
+        // занимает своё место под текстом.
         const QPageLayout layout(QPageSize(QPageSize::A4), QPageLayout::Portrait,
                                  QMarginsF(2, 2, 2, 2), QPageLayout::Millimeter);
         pdf.setPageLayout(layout);
         pdf.setTitle(documentTitle(markdown, QStringLiteral("Документ Markdown")));
         pdf.setCreator(QStringLiteral("mdeditor"));
 
-        // The images are fitted into the width that is left for the text:
-        // between the margins of the page and the margins of the document.
+        // Изображения подгоняются под ширину, которая осталась тексту:
+        // между полями страницы и полями документа.
         const QRectF page = pdf.pageLayout().paintRectPixels(pdf.resolution());
         const qreal innerMargin = (2.0 / 2.54) * pdf.resolution();
         const qreal textWidth = page.width() - 2 * innerMargin;

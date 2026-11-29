@@ -42,9 +42,9 @@ bool startsWithTag(const QString& content, int nameStart, const char* rawName) {
            isTagBoundary(content, nameStart + name.size());
 }
 
-// The number of spaces that stand for the leading whitespace of the line
-// when tabs are counted with the tab stops of the line, and the index of the
-// first character that is not whitespace.
+// Число пробелов, которые означают начальный отступ строки, когда табуляция
+// считается по позициям табуляции строки, и индекс первого символа, который
+// не является пробельным.
 void expandedIndentation(const QString& line, int* spaces, int* contentStart) {
     int index = 0;
     int column = 0;
@@ -65,8 +65,8 @@ bool isBlank(const QString& line) {
     return true;
 }
 
-// The number of columns that the line is indented by. A tab ends at the
-// next tab stop.
+// Сколько колонок строка сдвинута отступом. Табуляция заканчивается на
+// следующей позиции табуляции.
 int indentation(const QString& line) {
     int spaces = 0;
     int contentStart = 0;
@@ -74,10 +74,10 @@ int indentation(const QString& line) {
     return spaces;
 }
 
-// The line without the first columns of its indentation. This is the
-// indentation that belongs to the structure of the document, so the rest of
-// it is returned as spaces: that way the tab stops of the line stay where
-// they were, wherever the text goes next.
+// Строка без первых колонок её отступа. Это отступ, который принадлежит
+// структуре документа, поэтому остальной его часть возвращается пробелами:
+// так позиции табуляции строки остаются там, где были, куда бы текст ни
+// пошёл дальше.
 QString stripColumns(const QString& line, int columns) {
     int spaces = 0;
     int contentStart = 0;
@@ -85,9 +85,9 @@ QString stripColumns(const QString& line, int columns) {
     return QString(std::max(spaces - columns, 0), u' ') + line.mid(contentStart);
 }
 
-// The same for the content of a code block, where the tabs are a part of the
-// content. Only a tab that has to be split is replaced by the spaces that
-// its remaining columns stand for.
+// То же для содержимого блока кода, где табуляция — часть содержимого.
+// Заменяется только табуляция, которую приходится делить: на пробелы в
+// числе оставшихся её колонок.
 QString stripCodeIndentation(const QString& line, int columns) {
     int index = 0;
     int passed = 0;
@@ -132,7 +132,7 @@ std::optional<Fence> matchFence(const QString& line) {
     const int length = end - indent;
     if (length < 3) return std::nullopt;
     const QString infoString = line.mid(end).trimmed();
-    // Backticks cannot be used in the info string of a backtick fence.
+    // Обратные кавычки не могут стоять в информационной строке ограждения из обратных кавычек.
     if (marker == u'`' && infoString.contains(u'`')) return std::nullopt;
     return Fence{marker, length, indent, infoString};
 }
@@ -153,8 +153,8 @@ std::optional<Heading> matchHeading(const QString& content) {
     if (level == 0 || level > 6) return std::nullopt;
     if (level < content.size() && !isSpace(content.at(level))) return std::nullopt;
     QString text = content.mid(level).trimmed();
-    // The sequence of '#' characters at the end is optional. It is removed
-    // when a space separates it from the title.
+    // Цепочка символов '#' в конце необязательна. Она убирается, когда
+    // пробел отделяет её от заголовка.
     int end = text.size();
     while (end > 0 && text.at(end - 1) == u'#') --end;
     if (end == 0) {
@@ -178,7 +178,7 @@ int setextLevel(const QString& content) {
 
 bool isSetextUnderline(const QString& line) {
     const int indent = indentation(line);
-    // Spaces and tabs at the end of the line do not matter.
+    // Пробелы и табуляция в конце строки не имеют значения.
     return indent <= kMaxMarkerIndent && setextLevel(stripTrailing(line.mid(indent))) != 0;
 }
 
@@ -228,21 +228,21 @@ std::optional<ListMarker> matchListMarker(const QString& line) {
         marker.delimiter = line.at(position);
         ++position;
     }
-    // The marker has to be followed by whitespace: only an empty item ends
-    // right after the marker. Only a space or a tab count as whitespace here.
+    // За маркером должен следовать пробельный символ: только пустой элемент
+    // заканчивается сразу после маркера. Пробелом или табуляцией здесь
+    // считается только ' ' или '\t'.
     if (position < line.size() && !isSpace(line.at(position))) return std::nullopt;
     marker.end = position;
-    // The columns between the marker and the content. No more than five of
-    // them make a difference.
+    // Колонки между маркером и содержимым. Смысл имеют не более пяти из них.
     int column = position;
     while (position < line.size() && isSpace(line.at(position))) {
         column += line.at(position) == u'\t' ? kTabWidth - column % kTabWidth : 1;
         ++position;
         if (column - marker.end > kTabWidth) break;
     }
-    // The content starts right after one column when the first line of the
-    // item is empty or is indented by five columns or more: such content is
-    // an indented code block.
+    // Содержимое начинается сразу через одну колонку, когда первая строка
+    // элемента пуста или сдвинута на пять колонок и больше: такое содержимое
+    // является блоком кода с отступом.
     const int spaces = column - marker.end;
     const bool isEmpty = isBlank(line.mid(marker.end));
     marker.contentIndent = marker.end + (isEmpty || spaces > kTabWidth ? 1 : spaces);
@@ -299,13 +299,13 @@ HtmlBlockStart matchHtmlBlock(const QString& content) {
     if (isStructuralTag(content.mid(nameStart, nameLength).toLower())) {
         return {HtmlBlock::Structural, QString()};
     }
-    // Any other tag, but only when it is alone on the line.
+    // Любой другой тег, но только когда он один на строке.
     const int tagEnd = htmlTagEnd(content, 0);
     if (tagEnd != -1 && isBlank(content.mid(tagEnd))) return {HtmlBlock::Other, QString()};
     return {};
 }
 
-// The index of the first line after the HTML block that starts at from.
+// Индекс первой строки после HTML-блока, который начинается со строки from.
 int htmlBlockEnd(const QStringList& lines, int from, int to, const HtmlBlockStart& start) {
     if (start.endMarker.isEmpty()) {
         int end = from + 1;
@@ -336,15 +336,15 @@ bool interruptsParagraph(const QString& line) {
         return true;
     }
     const HtmlBlockStart htmlBlock = matchHtmlBlock(content);
-    // A tag that is alone on its line cannot interrupt a paragraph.
+    // Тег, который один на своей строке, не может прервать абзац.
     if (htmlBlock.kind != HtmlBlock::None && htmlBlock.kind != HtmlBlock::Other) return true;
     const auto marker = matchListMarker(line);
     return marker && canInterruptParagraph(*marker, line);
 }
 
-// An indented code block ends before the first line that is indented by less
-// than four columns. Blank lines inside the block are skipped: the index of
-// the first line after the block is returned.
+// Блок кода с отступом заканчивается перед первой строкой, отступ которой
+// менее четырёх колонок. Пустые строки внутри блока пропускаются: функция
+// возвращает индекс первой строки после блока.
 int indentedCodeEnd(const QStringList& lines, int from, int to) {
     int end = from;
     for (int index = from; index < to; ++index) {
@@ -360,7 +360,7 @@ QStringList indentedCodeLines(const QStringList& lines, int from, int to) {
     for (int index = from; index < to; ++index) {
         code << stripCodeIndentation(lines.at(index), kTabWidth);
     }
-    // Trailing blank lines are not a part of the code block.
+    // Пустые строки в конце не являются частью блока кода.
     while (!code.isEmpty() && code.last().isEmpty()) code.removeLast();
     return code;
 }

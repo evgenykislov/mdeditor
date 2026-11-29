@@ -22,12 +22,12 @@
 namespace mdeditor {
 namespace {
 
-// The images with a longer side than this are made smaller when they are
-// loaded: neither the preview nor a page can show more detail, and the whole
-// image would take a lot of memory.
+// Изображения с большей стороной больше этого сжимаются при загрузке: ни
+// предпросмотр, ни страница не могут показать больше деталей, а целое
+// изображение заняло бы много памяти.
 constexpr int kMaxImageSide = 4096;
 
-// The cache does not grow past this number of images: then it starts over.
+// Кэш не растёт сверх этого числа изображений: затем он начинается заново.
 constexpr int kMaxCachedImages = 200;
 
 QImage readImage(const QString& path) {
@@ -39,23 +39,23 @@ QImage readImage(const QString& path) {
     return reader.read();
 }
 
-// The file that the image of a document is in. Returns an empty string when
-// the address does not point to a local file.
+// Файл, в котором находится изображение документа. Возвращает пустую
+// строку, когда адрес не указывает на локальный файл.
 QString imagePath(const QString& address, const QString& sourceDirectory) {
-    // An absolute path is taken as it is: on Windows it starts with the
-    // letter of the disk, which looks like the scheme of an address.
+    // Абсолютный путь берётся как есть: в Windows он начинается с буквы
+    // диска, которая выглядит как схема адреса.
     const QString path = QUrl::fromPercentEncoding(address.toUtf8());
     if (QDir::isAbsolutePath(path)) return path;
     const QUrl url(address);
     if (url.scheme() == QLatin1String("file")) return url.toLocalFile();
-    // An address with a scheme, such as https:, is not a local file.
+    // Адрес со схемой, например https:, не является локальным файлом.
     if (!url.scheme().isEmpty()) return QString();
     if (sourceDirectory.isEmpty()) return path;
     return QDir(sourceDirectory).filePath(path);
 }
 
-// Gives the document its images. The engine shows a placeholder for an image
-// that cannot be loaded.
+// Даёт документу его изображения. Движок показывает заполнитель для
+// изображения, которое не удаётся загрузить.
 void loadImages(QTextDocument& document, const QString& sourceDirectory, ImageCache* images) {
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
@@ -97,15 +97,16 @@ std::unique_ptr<QTextDocument> createRichTextDocument(const QString& markdown,
                                                        const TextStyle& style,
                                                        ImageCache* images) {
     auto document = std::make_unique<QTextDocument>();
-    // The document is made anew when the text changes, so it needs no undo history.
+    // Документ создаётся заново при каждом изменении текста, поэтому история
+    // отмены ему не нужна.
     document->setUndoRedoEnabled(false);
     QFont font(style.fontFamily);
     font.setPointSizeF(style.fontSize > 0 ? style.fontSize : 11.0);
     document->setDefaultFont(font);
-    // The style sheet has to be set before the HTML: it is used while the HTML is read.
+    // Таблица стилей должна быть установлена до HTML: она используется, пока HTML читается.
     document->setDefaultStyleSheet(richTextStyleSheet(style.codeFontFamily));
     document->setHtml(markdownToHtml(markdown, MarkdownRenderOptions{RenderTarget::RichText}));
-    // Without a cache of its own the document loads the images and forgets them.
+    // Без собственного кэша документ загружает изображения и забывает их.
     ImageCache ownCache;
     loadImages(*document, sourceDirectory, images != nullptr ? images : &ownCache);
     return document;
@@ -113,10 +114,10 @@ std::unique_ptr<QTextDocument> createRichTextDocument(const QString& markdown,
 
 namespace {
 
-// How many units of the device one pixel of an image takes in a document
-// that the device paints. The engine of Qt decides it from the resolution
-// of the device, so it is found out by laying out a picture of a known size
-// for the device instead of being computed.
+// Сколько единиц устройства занимает один пиксель изображения в документе,
+// который устройство рисует. Движок Qt решает это по разрешению устройства,
+// поэтому вместо вычисления это выясняется вёрсткой картинки известного
+// размера для устройства.
 qreal imageUnit(QPaintDevice& device, qreal availableWidth) {
     QImage probe(2, 2, QImage::Format_ARGB32);
     probe.fill(Qt::black);
@@ -140,7 +141,7 @@ qreal imageUnit(QPaintDevice& device, qreal availableWidth) {
 
 void fitImagesToWidth(QTextDocument& document, qreal width, QPaintDevice* device) {
     if (width <= 0) return;
-    // On the screen one pixel of an image is one unit of the width.
+    // На экране один пиксель изображения — одна единица ширины.
     const qreal scale = device != nullptr ? imageUnit(*device, width) : 1.0;
     QTextCursor cursor(&document);
     cursor.beginEditBlock();
@@ -156,13 +157,15 @@ void fitImagesToWidth(QTextDocument& document, qreal width, QPaintDevice* device
 
             QTextImageFormat fitted = image;
             if (pixmap.width() * scale > width) {
-                // The size of an image in the document is in pixels, and
-                // the engine makes as many units of it as it makes of a pixel.
+                // Размер изображения в документе указан в пикселях, а
+                // движок делает из него столько единиц, сколько он делает
+                // из пикселя.
                 const qreal widthInPixels = width / scale;
                 fitted.setWidth(widthInPixels);
                 fitted.setHeight(widthInPixels * pixmap.height() / pixmap.width());
             } else {
-                // The image fits: it is shown at its natural size.
+                // Изображение помещается: оно показывается в своём
+                // естественном размере.
                 fitted.clearProperty(QTextFormat::ImageWidth);
                 fitted.clearProperty(QTextFormat::ImageHeight);
             }

@@ -11,7 +11,7 @@ QString quote(const QString& text) {
     return QStringLiteral("\"") + text + QStringLiteral("\"");
 }
 
-// href="…" with the optional title="…". The address is percent-encoded.
+// href="…" с необязательным title="…". Адрес закодирован процентами.
 QString linkAttributes(const InlineNode* node) {
     QString attributes =
         QStringLiteral(" href=") + quote(escapeHtml(encodeUrl(node->destination)));
@@ -36,7 +36,7 @@ void renderHtml(const InlineNode* parent, QString* out) {
             *out += QStringLiteral("<br>\n");
             break;
         case InlineNode::Type::RawHtml:
-            // Raw HTML is passed through unchanged.
+            // Сырой HTML проходит через вывод без изменений.
             *out += node->literal;
             break;
         case InlineNode::Type::Emphasis: {
@@ -57,7 +57,8 @@ void renderHtml(const InlineNode* parent, QString* out) {
             *out += QStringLiteral("</a>");
             break;
         case InlineNode::Type::Image:
-            // The alternate text is what the content of the image says when it is read as plain text.
+            // Альтернативный текст — то, что говорит содержимое изображения,
+            // когда оно читается как простой текст.
             *out += QStringLiteral("<img src=") + quote(escapeHtml(encodeUrl(node->destination))) +
                     QStringLiteral(" alt=") + quote(escapeHtml(renderInlinePlainText(node))) +
                     (node->title.isEmpty() ? QString()
@@ -68,8 +69,8 @@ void renderHtml(const InlineNode* parent, QString* out) {
     }
 }
 
-// The text without any markup: it is used for the alternate text of images
-// and for the titles of the blocks.
+// Текст без всякой разметки: он используется для альтернативного текста
+// изображений и для заголовков блоков.
 void renderPlainText(const InlineNode* parent, QString* out) {
     for (const InlineNode* node = parent->firstChild; node != nullptr; node = node->next) {
         switch (node->type) {
@@ -96,7 +97,7 @@ void parseInlines(const QString& text, const InlineContext& context, InlineTree*
     parser.parse();
 }
 
-QString renderInlineHtml(InlineTree& tree) {
+QString renderInlineHtml(const InlineTree& tree) {
     QString html;
     renderHtml(tree.root(), &html);
     return html;

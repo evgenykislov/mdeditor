@@ -16,7 +16,7 @@ MarkdownEditor::MarkdownEditor(QWidget* parent) : QPlainTextEdit(parent) {
     QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     font.setPointSize(11);
     document()->setDefaultFont(font);
-    // One tab stop is as wide as the Markdown structure counts it: four columns.
+    // Одна позиция табуляции такой же ширины, как её считает структура Markdown: четыре колонки.
     setTabStopDistance(QFontMetricsF(font).horizontalAdvance(QStringLiteral("    ")));
     setPlaceholderText(QStringLiteral("Введите текст в формате Markdown…"));
     connect(this, &QPlainTextEdit::cursorPositionChanged, this,
@@ -25,8 +25,8 @@ MarkdownEditor::MarkdownEditor(QWidget* parent) : QPlainTextEdit(parent) {
 }
 
 void MarkdownEditor::keyPressEvent(QKeyEvent* event) {
-    // Tab and Backtab change the indentation of the text instead of moving
-    // the focus out of the editor.
+    // Tab и Backtab меняют отступ текста вместо перемещения фокуса за
+    // пределы редактора.
     if (event->key() == Qt::Key_Tab && !(event->modifiers() & Qt::ShiftModifier)) {
         indentBy(md::kTabWidth);
         event->accept();
@@ -42,8 +42,8 @@ void MarkdownEditor::keyPressEvent(QKeyEvent* event) {
 
 void MarkdownEditor::indentBy(int columns) {
     const QTextCursor cursor = textCursor();
-    // All the lines that the selection touches are indented. When nothing is
-    // selected, it is the line of the cursor.
+    // Сдвигаются все строки, которых касается выделение. Когда ничего не
+    // выделено, это строка курсора.
     const int firstBlock = document()->findBlock(cursor.selectionStart()).blockNumber();
     const int lastBlock = document()->findBlock(cursor.selectionEnd()).blockNumber();
     QTextCursor line(document());
@@ -54,7 +54,7 @@ void MarkdownEditor::indentBy(int columns) {
         if (columns > 0) {
             line.insertText(QString(columns, QChar(u' ')));
         } else {
-            // Only the indentation goes. The text stays where it is.
+            // Уходит только отступ. Текст остаётся там, где был.
             const QString text = block.text();
             int spaces = 0;
             while (spaces < -columns && spaces < text.size() && text.at(spaces) == u' ') ++spaces;
@@ -65,7 +65,7 @@ void MarkdownEditor::indentBy(int columns) {
 }
 
 void MarkdownEditor::highlightCurrentLine() {
-    // The selection of the text has to stay visible: the line is painted under it.
+    // Выделение текста должно оставаться видимым: строка рисуется под ним.
     QTextEdit::ExtraSelection line;
     line.format.setProperty(QTextFormat::FullWidthSelection, true);
     line.format.setBackground(palette().color(QPalette::AlternateBase));

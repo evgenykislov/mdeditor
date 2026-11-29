@@ -4,21 +4,21 @@
 
 namespace mdeditor {
 
-// Where the HTML goes: a file for web browsers, or the rich text engine of Qt
-// that draws the preview and makes the PDF export.
+// Куда идёт HTML: в файл для веб-браузеров или в движок форматированного
+// текста Qt, который рисует предпросмотр и делает экспорт в PDF.
 enum class RenderTarget { WebPage, RichText };
 
 struct MarkdownRenderOptions {
     RenderTarget target = RenderTarget::WebPage;
 };
 
-// Converts Markdown into a semantic HTML fragment: everything that goes
-// between <body> and </body>, without the surrounding document.
+// Преобразует Markdown в семантический фрагмент HTML: всё, что идёт между
+// <body> и </body>, без окружающего документа.
 QString markdownToHtml(const QString& markdown,
                        const MarkdownRenderOptions& options = {});
 
-// The title of the document: the text of its first level one heading. The
-// fallback is returned when the document has no such heading.
+// Заголовок документа: текст его заголовка первого уровня. Запасной вариант
+// возвращается, когда такого заголовка в документе нет.
 QString documentTitle(const QString& markdown, const QString& fallback);
 
 }  // namespace mdeditor

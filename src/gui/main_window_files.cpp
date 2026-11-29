@@ -15,12 +15,12 @@
 namespace mdeditor {
 namespace {
 
-// How long the messages about files stay in the status bar.
+// Как долго сообщения о файлах остаются в строке состояния.
 constexpr int kMessageMs = 6000;
 
 QString untitledName() { return QStringLiteral("Безымянный документ.md"); }
 
-// The name of the document without the directory and without the extension.
+// Имя документа без каталога и без расширения.
 QString documentName(const QString& filePath) {
     return filePath.isEmpty() ? QStringLiteral("Безымянный документ")
                               : QFileInfo(filePath).completeBaseName();
@@ -47,12 +47,12 @@ void MainWindow::loadText(const QString& text, const QString& path) {
     filePath_ = path;
     if (!path.isEmpty()) lastDirectory_ = QFileInfo(path).absolutePath();
     editor_->setPlainText(text);
-    // The new text is not a change of the document. The window is told so
-    // explicitly: the engine clears its own mark of a changed document
-    // without telling about it.
+    // Новый текст не является изменением документа. Окну об этом сообщается
+    // явно: движок очищает свою собственную метку изменённого документа,
+    // ничего об этом не сообщая.
     editor_->document()->setModified(false);
     setWindowModified(false);
-    // The preview shows the new text right away instead of waiting for a pause.
+    // Предпросмотр показывает новый текст сразу, вместо ожидания паузы.
     previewTimer_->stop();
     updatePreview();
     updateWindowTitle();
@@ -71,7 +71,8 @@ bool MainWindow::maybeSave() {
                                                                       QMessageBox::Cancel,
         QMessageBox::Save);
     if (answer == QMessageBox::Cancel) return false;
-    // The user goes on only when the document is saved or its changes are dropped.
+    // Пользователь продолжает, только когда документ сохранён или его
+    // изменения отброшены.
     return answer == QMessageBox::Discard || saveDocument() == SaveResult::Saved;
 }
 
@@ -150,7 +151,7 @@ QString MainWindow::dialogDirectory() const {
 QString MainWindow::askWritePath(const QString& title, const QString& filters,
                                  const QString& extension, const QString& suggestedName) {
     QString path = QFileDialog::getSaveFileName(this, title, suggestedName, filters);
-    // A name without an extension gets the extension of the format.
+    // Имя без расширения получает расширение формата.
     if (!path.isEmpty() && QFileInfo(path).suffix().isEmpty()) path += extension;
     return path;
 }

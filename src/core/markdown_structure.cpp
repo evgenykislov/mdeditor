@@ -7,19 +7,19 @@
 namespace mdeditor::md {
 namespace {
 
-// The content of a line of a block quote: without the marker and one column
-// of whitespace after it.
+// Содержимое строки цитаты: без маркера и одной колонки пробельных
+// символов после него.
 QString quoteContent(const QString& line) {
-    // The marker is replaced with a space and removed together with one
-    // column of whitespace after it. That way the tab stops of the result are
-    // the tab stops of the line.
+    // Маркер заменяется пробелом и убирается вместе с одной колонкой
+    // пробельных символов после него. Так позиции табуляции результата —
+    // это позиции табуляции строки.
     const int indent = indentation(line);
     return stripColumns(QString(indent + 1, u' ') + line.mid(indent + 1), indent + 2);
 }
 
-// A Setext heading underline cannot continue a paragraph lazily: it is
-// paragraph text. The characters are escaped, so that the line stays text for
-// the renderer too.
+// Подчёркивание заголовка Setext не может лениво продолжать абзац: это текст
+// абзаца. Символы экранированы, чтобы строка оставалась текстом и для
+// рендерера.
 QString asTextLine(const QString& line) {
     const int indent = indentation(line);
     QString text = line.left(indent);
@@ -30,35 +30,36 @@ QString asTextLine(const QString& line) {
     return text;
 }
 
-// The content of a block quote that starts at from. The lines that continue
-// a paragraph of the quote lazily, without the marker, are a part of it.
+// Содержимое цитаты, которая начинается со строки from. Строки, которые
+// лениво продолжают абзац цитаты, без маркера, являются её частью.
 QStringList collectQuote(const QStringList& lines, int from, int* end) {
     QStringList inner;
-    // Whether it is known that the lines collected so far end with a
-    // paragraph that is not closed. Finding it out is costly, so it is done
-    // only when a lazy continuation line makes it necessary.
+    // Известно ли, что собранные к этому моменту строки заканчиваются
+    // абзацем, который не закрыт. Выяснять это затратно, поэтому это
+    // делается, только когда ленивая строка продолжения делает это
+    // необходимым.
     bool paragraphIsOpen = false;
     int index = from;
     while (index < lines.size()) {
         const QString& line = lines.at(index);
         if (isQuoteLine(line)) {
             const QString content = quoteContent(line);
-            // A blank line or a new block closes the paragraph.
+            // Пустая строка или новый блок закрывают абзац.
             if (isBlank(content) || interruptsParagraph(content)) paragraphIsOpen = false;
             inner << content;
             ++index;
             continue;
         }
-        // A blank line ends the quote: block quotes that are separated by
-        // blank lines are separate. A blank line of the quote itself has the
-        // marker.
+        // Пустая строка заканчивает цитату: цитаты, разделённые пустыми
+        // строками, различны. Пустая строка самой цитаты имеет маркер.
         if (isBlank(line)) break;
-        // The lines below have neither the marker nor the indentation of a
-        // block of code: they can only continue a paragraph.
+        // Строки ниже не имеют ни маркера, ни отступа блока кода: они могут
+        // только продолжать абзац.
         if (!paragraphIsOpen && !endsWithOpenParagraph(inner)) break;
-        // A line that starts a block begins it outside the quote. A Setext
-        // heading underline is not a block start: it is text. The same line
-        // of dashes may be a thematic break, and then it is one.
+        // Строка, которая начинает блок, начинает его вне цитаты.
+        // Подчёркивание заголовка Setext не является началом блока: это
+        // текст. Та же строка дефисов может быть тематическим разрывом, и
+        // тогда она им является.
         const bool isUnderline = !isThematicBreak(line) && isSetextUnderline(line);
         if (!isUnderline && startsBlock(line)) break;
         inner << (isUnderline ? asTextLine(line) : line);
@@ -69,11 +70,11 @@ QStringList collectQuote(const QStringList& lines, int from, int* end) {
     return inner;
 }
 
-// Whether the lines have a blank line between their blocks. The blank lines
-// inside a block, such as a fenced code block or a nested list, are a part of
-// that block and do not count.
+// Есть ли у строк пустая строка между их блоками. Пустые строки внутри
+// блока, например блока кода в ограждении или вложенного списка, являются
+// частью этого блока и не считаются.
 bool hasBlankLineBetweenBlocks(QStringList lines) {
-    // The empty first line of a list item is not between two blocks.
+    // Пустая первая строка элемента списка не находится между двумя блоками.
     while (!lines.isEmpty() && isBlank(lines.first())) lines.removeFirst();
     int index = 0;
     while (index < lines.size()) {
@@ -83,17 +84,18 @@ bool hasBlankLineBetweenBlocks(QStringList lines) {
     return false;
 }
 
-// The lines of the list item that starts at from. Returns the index of the
-// first line that does not belong to the item.
+// Строки элемента списка, который начинается со строки from. Возвращает
+// индекс первой строки, которая не принадлежит элементу.
 int collectListItem(const QStringList& lines, int from, const ListMarker& marker,
                     ListItem* item) {
-    // The marker itself is not a part of the content. The indentation of the
-    // item is counted from the start of the line: the marker is replaced
-    // with spaces, so that the tab stops of the line do not move.
+    // Сам маркер не является частью содержимого. Отступ элемента
+    // отсчитывается от начала строки: маркер заменяется пробелами, чтобы
+    // позиции табуляции строки не сдвигались.
     item->lines << stripColumns(QString(marker.end, u' ') + lines.at(from).mid(marker.end),
                                 marker.contentIndent);
-    // A list item can begin with at most one blank line: when its first line
-    // is empty, the next blank line already ends it.
+    // Элемент списка может начинаться не более чем с одной пустой строки:
+    // когда его первая строка пуста, следующая пустая строка уже заканчивает
+    // его.
     const bool beginsBlank = isBlank(item->lines.first());
     bool hasContent = !beginsBlank;
     bool paragraphIsOpen = false;
@@ -108,8 +110,8 @@ int collectListItem(const QStringList& lines, int from, const ListMarker& marker
             continue;
         }
         if (indentation(line) >= marker.contentIndent) {
-            // An indented line is a part of the item. The blank lines before
-            // it are a part of it too.
+            // Сдвинутая строка является частью элемента. Пустые строки перед
+            // ней тоже являются его частью.
             for (int blank = 0; blank < blankLines; ++blank) item->lines << QString();
             item->lines << stripColumns(line, marker.contentIndent);
             blankLines = 0;
@@ -119,16 +121,17 @@ int collectListItem(const QStringList& lines, int from, const ListMarker& marker
             continue;
         }
         const QString content = line.mid(indentation(line));
-        // A thematic break ends the list, and any list marker starts another
-        // item or another list.
+        // Тематический разрыв заканчивает список, и любой маркер списка
+        // начинает другой элемент или другой список.
         if (isThematicBreak(content) || matchListMarker(line)) break;
-        // A paragraph cannot continue after a blank line.
+        // Абзац не может продолжаться после пустой строки.
         if (blankLines > 0) break;
-        // The lines below are not indented enough: they can only continue a
-        // paragraph of the item.
+        // Строки ниже имеют недостаточный отступ: они могут только
+        // продолжать абзац элемента.
         if (!paragraphIsOpen && !endsWithOpenParagraph(item->lines)) break;
-        // A line that starts a block begins it outside the item. A Setext
-        // heading underline is not a block start: it is text.
+        // Строка, которая начинает блок, начинает его вне элемента.
+        // Подчёркивание заголовка Setext не является началом блока: это
+        // текст.
         const bool isUnderline = isSetextUnderline(line);
         if (!isUnderline && startsBlock(line)) break;
         item->lines << (isUnderline ? asTextLine(line) : line);
@@ -140,8 +143,9 @@ int collectListItem(const QStringList& lines, int from, const ListMarker& marker
     return next;
 }
 
-// The items of the list that starts at from. The list ends at a line that is
-// not a marker of the same kind or at a thematic break.
+// Элементы списка, который начинается со строки from. Список заканчивается
+// на строке, которая не является маркером того же вида, или на тематическом
+// разрыве.
 std::vector<ListItem> collectList(const QStringList& lines, int from, int* end) {
     const ListMarker first = *matchListMarker(lines.at(from));
     std::vector<ListItem> items;
@@ -165,19 +169,19 @@ std::vector<ListItem> collectList(const QStringList& lines, int from, int* end) 
         blankLines = item.blankLinesAfter;
         items.push_back(std::move(item));
     }
-    // The blank lines after the last item are not a part of the list.
+    // Пустые строки после последнего элемента не являются частью списка.
     *end = index - blankLines;
     return items;
 }
 
-// The text block that starts at from: link reference definitions, a
-// paragraph, a Setext heading or a table.
+// Текстовый блок, который начинается со строки from: определения ссылок,
+// абзац, заголовок Setext или таблица.
 TextBlock scanTextBlock(const QStringList& lines, int from) {
     const int count = lines.size();
-    // Link reference definitions give targets to reference links. They are
-    // removed from the document: when the text begins with them, the block
-    // consists of them. A definition cannot leave the paragraph: it ends
-    // where the first blank line is.
+    // Определения ссылок дают цели ссылкам по меткам. Они убираются из
+    // документа: когда текст начинается с них, блок состоит из них.
+    // Определение не может покинуть абзац: оно заканчивается там, где
+    // находится первая пустая строка.
     int paragraphEnd = from;
     while (paragraphEnd < count && !isBlank(lines.at(paragraphEnd))) ++paragraphEnd;
     const int definitions = leadingDefinitionLines(lines, from, paragraphEnd);
@@ -190,8 +194,8 @@ TextBlock scanTextBlock(const QStringList& lines, int from) {
     while (index < count) {
         const QString& line = lines.at(index);
         if (isBlank(line)) break;
-        // A header row followed by a delimiter row makes a table. The table
-        // takes precedence over a Setext heading.
+        // Строка заголовков, за которой следует строка-разделитель, делает
+        // таблицу. Таблица имеет преимущество перед заголовком Setext.
         if (textLines == 1 && lines.at(from).contains(u'|')) {
             const QStringList header = splitTableRow(lines.at(from));
             if (matchTableDelimiterRow(line, header.size())) {
@@ -227,7 +231,7 @@ Block nextBlock(const QStringList& lines, int from) {
     const QString& line = lines.at(from);
     Block block;
 
-    // An indented code block: four columns of indentation or more.
+    // Блок кода с отступом: четыре колонки отступа или больше.
     if (indentation(line) >= kTabWidth) {
         block.kind = Block::Kind::IndentedCode;
         block.end = indentedCodeEnd(lines, from, count);
@@ -240,7 +244,7 @@ Block nextBlock(const QStringList& lines, int from) {
         const Fence fence = *matchFence(line);
         int end = from + 1;
         while (end < count && !isClosingFence(lines.at(end), fence)) ++end;
-        // A fence that is not closed runs to the end of the document.
+        // Ограждение без закрытия идёт до конца документа.
         block.end = end < count ? end + 1 : count;
         return block;
     }

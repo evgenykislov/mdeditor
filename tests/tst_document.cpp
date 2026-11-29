@@ -26,7 +26,8 @@ bool writeBytes(const QString& path, const QByteArray& bytes) {
     return file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size();
 }
 
-// Writes a picture of one color. Returns a null image when the file cannot be written.
+// Записывает картинку одного цвета. Возвращает нулевое изображение, когда
+// файл не удаётся записать.
 QImage writeImage(const QString& path, int width, int height) {
     QImage image(width, height, QImage::Format_ARGB32);
     image.fill(Qt::red);
@@ -34,20 +35,20 @@ QImage writeImage(const QString& path, int width, int height) {
 }
 
 int pageCount(const QByteArray& pdf) {
-    // Every page has an object of its own. The tree of the pages is not a page.
+    // У каждой страницы есть объект её собственной. Дерево страниц не является страницей.
     return pdf.count("/Type /Page") - pdf.count("/Type /Pages");
 }
 
 }  // namespace
 
-// The files of the editor and the two exports.
+// Файлы редактора и два экспорта.
 class TestDocument : public QObject {
     Q_OBJECT
 
 private slots:
     void initTestCase() { QVERIFY(directory_.isValid()); }
 
-    // The files of the Markdown text.
+    // Файлы текста Markdown.
     void saveAndLoadKeepTheText();
     void loadMakesLineBreaksLf();
     void loadRemovesByteOrderMark();
@@ -57,7 +58,7 @@ private slots:
     void saveIntoMissingDirectoryThrows();
     void saveReplacesOldContent();
 
-    // The HTML export.
+    // Экспорт в HTML.
     void htmlExportIsStandalonePage();
     void htmlExportTakesTitleFromHeading();
     void htmlExportTakesTitleFromFileName();
@@ -66,7 +67,7 @@ private slots:
     void htmlExportKeepsImagesNextToPage();
     void htmlExportLeavesRemoteAddressesAlone();
 
-    // The PDF export.
+    // Экспорт в PDF.
     void pdfExportMakesPdfFile();
     void pdfExportOfLongDocumentHasPages();
     void pdfExportHasTitle();
@@ -86,7 +87,7 @@ void TestDocument::saveAndLoadKeepTheText() {
     DocumentIO::saveMarkdown(path, text);
 
     const QByteArray bytes = readBytes(path);
-    // UTF-8 without the byte order mark, with line breaks of one kind.
+    // UTF-8 без маркера порядка байтов, с разрывами строк одного вида.
     QVERIFY(!bytes.startsWith(QByteArrayLiteral("\xEF\xBB\xBF")));
     QVERIFY(!bytes.contains('\r'));
     QCOMPARE(QString::fromUtf8(bytes), text);
@@ -108,9 +109,9 @@ void TestDocument::loadRemovesByteOrderMark() {
 void TestDocument::loadReadsFileInEncodingOfSystem() {
     const QString path = directory_.filePath(QStringLiteral("system.txt"));
     const QString text = QStringLiteral("Привет, мир!");
-    // The check tells anything only where the encoding of the system is not UTF-8.
+    // Проверка говорит что-то только там, где кодировка системы не UTF-8.
     if (QString::fromUtf8(text.toLocal8Bit()) == text) {
-        QSKIP("The encoding of the system is UTF-8.");
+        QSKIP("Кодировка системы — UTF-8.");
     }
     QVERIFY(writeBytes(path, text.toLocal8Bit()));
     QCOMPARE(DocumentIO::loadMarkdown(path), text);
@@ -123,7 +124,7 @@ void TestDocument::loadOfMissingFileThrows() {
         DocumentIO::loadMarkdown(path);
     } catch (const std::runtime_error& error) {
         isThrown = true;
-        // The message tells what happened and names the file.
+        // Сообщение говорит, что произошло, и называет файл.
         const QString message = QString::fromUtf8(error.what());
         QVERIFY(!message.isEmpty());
         QVERIFY(message.contains(QFileInfo(path).fileName()));
@@ -157,7 +158,7 @@ void TestDocument::htmlExportIsStandalonePage() {
     QVERIFY(html.startsWith(QStringLiteral("<!DOCTYPE html>")));
     QVERIFY(html.contains(QStringLiteral("<meta charset=\"utf-8\">")));
     QVERIFY(html.contains(QStringLiteral("<title>Заголовок</title>")));
-    // The style sheet is inside the page: the page needs no other file.
+    // Таблица стилей находится внутри страницы: странице не нужен другой файл.
     QVERIFY(html.contains(QStringLiteral("<style>")));
     QVERIFY(html.contains(QStringLiteral("<h1>Заголовок</h1>")));
     QVERIFY(html.contains(QStringLiteral("<strong>жирный</strong>")));
@@ -166,7 +167,7 @@ void TestDocument::htmlExportIsStandalonePage() {
 }
 
 void TestDocument::htmlExportTakesTitleFromHeading() {
-    // Only a heading of the first level is the title of the document.
+    // Заголовком документа является только заголовок первого уровня.
     const QString html =
         DocumentIO::renderHtml(QStringLiteral("## Не заголовок\n\n# Главный"));
     QVERIFY(html.contains(QStringLiteral("<title>Главный</title>")));
@@ -176,7 +177,7 @@ void TestDocument::htmlExportTakesTitleFromFileName() {
     const QString html = DocumentIO::renderHtml(
         QStringLiteral("Текст без заголовка"), QString(), QString(), QStringLiteral("Мои заметки"));
     QVERIFY(html.contains(QStringLiteral("<title>Мои заметки</title>")));
-    // The name of the file is the title only when the document has none of its own.
+    // Имя файла является заголовком только тогда, когда у документа нет своего собственного.
     const QString named = DocumentIO::renderHtml(QStringLiteral("# Есть заголовок"), QString(),
                                                   QString(), QStringLiteral("Мои заметки"));
     QVERIFY(named.contains(QStringLiteral("<title>Есть заголовок</title>")));
@@ -188,8 +189,8 @@ void TestDocument::htmlExportEscapesTitle() {
 }
 
 void TestDocument::htmlExportKeepsImagesReachable() {
-    // The page is saved in another directory than the Markdown text: the
-    // paths of the images become relative to the page.
+    // Страница сохраняется в другом каталоге, а не там, где текст Markdown:
+    // пути изображений становятся относительными к странице.
     const QString source = directory_.filePath(QStringLiteral("source"));
     const QString output = directory_.filePath(QStringLiteral("output"));
     QVERIFY(QDir().mkpath(source + QStringLiteral("/img")));
@@ -203,7 +204,7 @@ void TestDocument::htmlExportKeepsImagesReachable() {
 }
 
 void TestDocument::htmlExportKeepsImagesNextToPage() {
-    // The page is saved where the Markdown text is: the paths are right already.
+    // Страница сохраняется там же, где текст Markdown: пути уже верны.
     const QString html = DocumentIO::renderHtml(QStringLiteral("![x](img/a.png)"),
                                                 directory_.path(), directory_.path());
     QVERIFY(html.contains(QStringLiteral("src=\"img/a.png\"")));
@@ -239,8 +240,8 @@ void TestDocument::pdfExportHasTitle() {
     const QString path = directory_.filePath(QStringLiteral("title.pdf"));
     DocumentIO::exportPdf(path, QStringLiteral("# Отчёт за год\n\nТекст."));
     const QByteArray pdf = readBytes(path);
-    // The title of the PDF is the heading of the document. The PDF format
-    // writes it as UTF-16 for the letters to survive.
+    // Заголовок PDF — это заголовок документа. Формат PDF записывает его
+    // в UTF-16, чтобы буквы выжили.
     QByteArray encoded;
     for (const QChar c : QStringLiteral("Отчёт за год")) {
         encoded += static_cast<char>(c.unicode() >> 8);
@@ -262,8 +263,8 @@ void TestDocument::pdfExportIncludesImage() {
 }
 
 void TestDocument::pdfExportFitsWideImageIntoPage() {
-    // The picture is much wider than a page. It is made narrower, and the
-    // document stays on one page instead of being cut into pieces.
+    // Картинка гораздо шире страницы. Она сужается, и документ остаётся на
+    // одной странице вместо того, чтобы быть разрезанным на части.
     const QString directory = directory_.path();
     QVERIFY(!writeImage(directory + QStringLiteral("/wide.png"), 4000, 300).isNull());
     const QString path = directory_.filePath(QStringLiteral("широкая.pdf"));
@@ -279,8 +280,8 @@ void TestDocument::pdfExportIntoMissingDirectoryThrows() {
 }
 
 void TestDocument::pdfExportIntoDirectoryThrows() {
-    // Nothing can be written where a directory is. The directory stays as it
-    // is, and no temporary file is left next to it.
+    // Ничего нельзя записать туда, где каталог. Каталог остаётся как есть,
+    // и временный файл не остаётся рядом с ним.
     const QString target = directory_.filePath(QStringLiteral("каталог.pdf"));
     QVERIFY(QDir().mkpath(target));
     QVERIFY_EXCEPTION_THROWN(DocumentIO::exportPdf(target, QStringLiteral("текст")),

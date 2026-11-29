@@ -32,8 +32,8 @@ using mdeditor::MarkdownPreview;
 
 namespace {
 
-// Sends a key to the widget the way the keyboard would. The widget does not
-// have to have the focus.
+// Посылает клавишу виджету так, как это делала бы клавиатура. Виджету не
+// обязательно иметь фокус.
 void pressKey(QWidget* widget, int key) {
     QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
     QKeyEvent release(QEvent::KeyRelease, key, Qt::NoModifier);
@@ -41,7 +41,7 @@ void pressKey(QWidget* widget, int key) {
     QApplication::sendEvent(widget, &release);
 }
 
-// The block of the document that consists of the text. It is invalid when there is none.
+// Блок документа, который состоит из текста. Он недопустимый, когда такого нет.
 QTextBlock blockOfText(const QTextDocument& document, const QString& text) {
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         if (block.text() == text) return block;
@@ -49,7 +49,7 @@ QTextBlock blockOfText(const QTextDocument& document, const QString& text) {
     return QTextBlock();
 }
 
-// The character format of the part of the document that consists of the text.
+// Формат символа части документа, которая состоит из текста.
 QTextCharFormat formatOfText(const QTextDocument& document, const QString& text) {
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
@@ -68,13 +68,13 @@ QString readBytes(const QString& path) {
 
 }  // namespace
 
-// The window of the program: what the user sees and does.
+// Окно программы: что пользователь видит и делает.
 class TestMainWindow : public QObject {
     Q_OBJECT
 
 private slots:
-    // Every test gets a window of its own and a directory of its own: the
-    // files of one test cannot stand in the way of another.
+    // Каждый тест получает своё собственное окно и свой собственный каталог:
+    // файлы одного теста не могут встать на пути другого.
     void init();
     void cleanup();
 
@@ -113,16 +113,17 @@ private:
     }
     MarkdownEditor* editor() const { return window_->editor(); }
     MarkdownPreview* preview() const { return window_->preview(); }
-    // A path inside the directory of the test.
+    // Путь внутри каталога теста.
     QString fileName(const QString& name) const { return directory_->filePath(name); }
-    // Puts the text into the editor the way it appears when the user types
-    // it. Unlike setPlainText, it makes the document a changed one.
+    // Кладёт текст в редактор так, как он появляется, когда его набирает
+    // пользователь. В отличие от setPlainText, это делает документ
+    // изменённым.
     void typeText(const QString& text) { editor()->insertPlainText(text); }
-    // Whether the document of the preview has a block with the text.
+    // Есть ли у документа предпросмотра блок с текстом.
     bool showsBlock(const QString& text) const {
         return blockOfText(*preview()->document(), text).isValid();
     }
-    // What the status bar says about the place of the cursor.
+    // Что строка состояния говорит о месте курсора.
     QString positionText() const {
         for (QLabel* label : window_->statusBar()->findChildren<QLabel*>()) {
             if (label->text().startsWith(QStringLiteral("Строка"))) return label->text();
@@ -149,11 +150,11 @@ void TestMainWindow::cleanup() {
     const bool unexpected = dialogs_->sawUnexpected();
     delete window_;
     directory_.reset();
-    QVERIFY2(!unexpected, "A dialog opened that the test did not expect.");
+    QVERIFY2(!unexpected, "Открылся диалог, которого тест не ожидал.");
 }
 
 void TestMainWindow::windowHasTwoPanels() {
-    // The editor is on the left, and the preview is on the right: in the window and on the screen.
+    // Редактор слева, а предпросмотр справа: в окне и на экране.
     auto* splitter = window_->findChild<QSplitter*>();
     QVERIFY(splitter != nullptr);
     QCOMPARE(splitter->orientation(), Qt::Horizontal);
@@ -170,14 +171,14 @@ void TestMainWindow::windowHasTwoPanels() {
 
 void TestMainWindow::newDocumentIsEmpty() {
     QVERIFY(editor()->toPlainText().isEmpty());
-    // Nothing is saved of a new document, but it is not changed either.
+    // У нового документа ничего не сохранено, но он и не изменён.
     QVERIFY(window_->filePath().isEmpty());
     QVERIFY(!window_->isWindowModified());
-    // The [*] in the title is the place of the mark of a document that is not saved.
+    // [*] в заголовке — место метки документа, который не сохранён.
     QVERIFY(window_->windowTitle().remove(QStringLiteral("[*]")) ==
             QStringLiteral("Безымянный документ.md — mdeditor"));
 
-    // The preview says that it is waiting for the text.
+    // Предпросмотр говорит, что он ждёт текст.
     auto* placeholder = window_->findChild<QLabel*>(QStringLiteral("previewPlaceholder"));
     QVERIFY(placeholder != nullptr);
     QVERIFY(placeholder->isVisible());
@@ -186,16 +187,16 @@ void TestMainWindow::newDocumentIsEmpty() {
 
 void TestMainWindow::previewFollowsText() {
     editor()->insertPlainText(QStringLiteral("# Заголовок"));
-    // The preview waits for a pause in the typing. The check waits too.
+    // Предпросмотр ждёт паузы в наборе. Проверка тоже ждёт.
     QTRY_VERIFY(showsBlock(QStringLiteral("Заголовок")));
 
-    // The text goes on: the preview follows it.
+    // Текст продолжается: предпросмотр следует за ним.
     editor()->moveCursor(QTextCursor::End);
     editor()->insertPlainText(QStringLiteral("\n\nПервый абзац."));
     QTRY_VERIFY(showsBlock(QStringLiteral("Первый абзац.")));
     QVERIFY(showsBlock(QStringLiteral("Заголовок")));
 
-    // A change inside a line is shown too.
+    // Изменение внутри строки тоже показывается.
     editor()->moveCursor(QTextCursor::End);
     editor()->insertPlainText(QStringLiteral(" И ещё."));
     QTRY_VERIFY(showsBlock(QStringLiteral("Первый абзац. И ещё.")));
@@ -206,7 +207,7 @@ void TestMainWindow::previewShowsMarkup() {
         "# Заголовок\n\n**жирный** текст\n\n- пункт\n\n> цитата\n\n| a |\n| - |\n| b |"));
     QTRY_VERIFY(showsBlock(QStringLiteral("Заголовок")));
 
-    // The heading is bold and larger than the text.
+    // Заголовок жирный и крупнее текста.
     const QTextCharFormat heading =
         formatOfText(*preview()->document(), QStringLiteral("Заголовок"));
     QCOMPARE(heading.fontWeight(), int(QFont::Bold));
@@ -222,7 +223,7 @@ void TestMainWindow::previewShowsMarkup() {
     const QList<QTextFrame*> frames = preview()->document()->rootFrame()->childFrames();
     QCOMPARE(frames.size(), 1);
     QVERIFY(qobject_cast<QTextTable*>(frames.first()) != nullptr);
-    // The markup characters themselves are not shown.
+    // Сами символы разметки не показываются.
     QVERIFY(!showsBlock(QStringLiteral("# Заголовок")));
     QVERIFY(!showsBlock(QStringLiteral("**жирный** текст")));
 }
@@ -241,18 +242,18 @@ void TestMainWindow::previewIsEmptyWhenTextIsDeleted() {
 void TestMainWindow::typingMarksDocumentModified() {
     QVERIFY(!window_->isWindowModified());
     editor()->insertPlainText(QStringLiteral("текст"));
-    // The title shows the mark of a document that has changes which are not saved.
+    // Заголовок показывает метку документа, у которого есть несохранённые изменения.
     QVERIFY(window_->isWindowModified());
     QVERIFY(window_->windowTitle().contains(QLatin1Char('*')));
 }
 
 void TestMainWindow::tabIndentsLines() {
     editor()->setPlainText(QStringLiteral("первый\nвторой"));
-    // Tab moves the text to the right instead of leaving the editor.
+    // Tab сдвигает текст вправо вместо того, чтобы покинуть редактор.
     pressKey(editor(), Qt::Key_Tab);
     QCOMPARE(editor()->toPlainText(), QStringLiteral("    первый\nвторой"));
 
-    // All the lines that the selection touches are indented.
+    // Сдвигаются все строки, которых касается выделение.
     editor()->selectAll();
     pressKey(editor(), Qt::Key_Tab);
     QCOMPARE(editor()->toPlainText(), QStringLiteral("        первый\n    второй"));
@@ -262,7 +263,7 @@ void TestMainWindow::backtabRemovesIndentation() {
     editor()->setPlainText(QStringLiteral("  две строки"));
     editor()->moveCursor(QTextCursor::Start);
     pressKey(editor(), Qt::Key_Backtab);
-    // Only the indentation goes. The text stays as it is.
+    // Уходит только отступ. Текст остаётся как есть.
     QCOMPARE(editor()->toPlainText(), QStringLiteral("две строки"));
 }
 
@@ -284,14 +285,15 @@ void TestMainWindow::saveAsksForFileAndWritesIt() {
 
     QCOMPARE(readBytes(path), text);
     QCOMPARE(window_->filePath(), path);
-    // The document is saved: it has no unsaved changes any more, and its name is in the title.
+    // Документ сохранён: у него больше нет несохранённых изменений, и его
+    // имя находится в заголовке.
     QVERIFY(!window_->isWindowModified());
     QVERIFY(window_->windowTitle().contains(QStringLiteral("заметка.md")));
 }
 
 void TestMainWindow::saveAddsExtension() {
     editor()->setPlainText(QStringLiteral("текст"));
-    // The name is written without an extension.
+    // Имя записывается без расширения.
     dialogs_->expectFile(fileName(QStringLiteral("имя")));
     action(QStringLiteral("actionSave"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
@@ -307,7 +309,7 @@ void TestMainWindow::saveAgainNeedsNoDialog() {
     action(QStringLiteral("actionSave"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
 
-    // The document has a file already: the next saving writes to it without asking.
+    // У документа уже есть файл: следующее сохранение пишет в него, не спрашивая.
     editor()->setPlainText(QStringLiteral("вторая"));
     action(QStringLiteral("actionSave"))->trigger();
     QTest::qWait(100);
@@ -328,7 +330,7 @@ void TestMainWindow::saveAsWritesAnotherFile() {
     action(QStringLiteral("actionSaveAs"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
 
-    // The document now goes to the new file. The old one is as it was.
+    // Теперь документ идёт в новый файл. Старый остаётся как был.
     QCOMPARE(readBytes(second), QStringLiteral("вторая"));
     QCOMPARE(readBytes(first), QStringLiteral("первая"));
     QCOMPARE(window_->filePath(), second);
@@ -348,13 +350,13 @@ void TestMainWindow::cancelledSaveChangesNothing() {
 
 void TestMainWindow::failedSaveIsReported() {
     typeText(QStringLiteral("текст"));
-    // The file cannot be written where there is no directory.
+    // Файл нельзя записать туда, где нет каталога.
     dialogs_->expectFile(fileName(QStringLiteral("нет-каталога/заметка.md")));
     dialogs_->expectMessage(QMessageBox::Ok);
     action(QStringLiteral("actionSave"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
 
-    // The document is not saved, and its text is still there.
+    // Документ не сохранён, и его текст всё ещё на месте.
     QVERIFY(window_->filePath().isEmpty());
     QVERIFY(window_->isWindowModified());
     QCOMPARE(editor()->toPlainText(), QStringLiteral("текст"));
@@ -368,7 +370,7 @@ void TestMainWindow::openReadsFile() {
     action(QStringLiteral("actionOpen"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
 
-    // The text is in the editor, and the preview shows what it means.
+    // Текст находится в редакторе, а предпросмотр показывает, что он означает.
     QCOMPARE(editor()->toPlainText(), QStringLiteral("# Из файла\n\nтекст файла"));
     QTRY_VERIFY(showsBlock(QStringLiteral("Из файла")));
     QCOMPARE(formatOfText(*preview()->document(), QStringLiteral("Из файла")).fontWeight(),
@@ -380,30 +382,30 @@ void TestMainWindow::openReadsFile() {
 void TestMainWindow::openOfMissingFileIsReported() {
     editor()->setPlainText(QStringLiteral("прежний текст"));
     dialogs_->expectMessage(QMessageBox::Ok);
-    // This is the way the file of the command line is opened.
+    // Так открывается файл из командной строки.
     window_->openFile(fileName(QStringLiteral("нет-файла.md")));
     QTRY_VERIFY(dialogs_->isDone());
 
-    // What was in the editor stays there.
+    // То, что было в редакторе, остаётся там.
     QCOMPARE(editor()->toPlainText(), QStringLiteral("прежний текст"));
 }
 
 void TestMainWindow::newDocumentAsksAboutUnsavedChanges() {
     typeText(QStringLiteral("изменённый текст"));
 
-    // The user changes their mind: the document stays.
+    // Пользователь передумывает: документ остаётся.
     dialogs_->expectMessage(QMessageBox::Cancel);
     action(QStringLiteral("actionNew"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
     QCOMPARE(editor()->toPlainText(), QStringLiteral("изменённый текст"));
 
-    // The user drops the changes: a new empty document comes.
+    // Пользователь отбрасывает изменения: приходит новый пустой документ.
     dialogs_->expectMessage(QMessageBox::Discard);
     action(QStringLiteral("actionNew"))->trigger();
     QTRY_VERIFY(dialogs_->isDone());
     QVERIFY(editor()->toPlainText().isEmpty());
     QVERIFY(!window_->isWindowModified());
-    // The [*] in the title is the place of the mark of a document that is not saved.
+    // [*] в заголовке — место метки документа, который не сохранён.
     QVERIFY(window_->windowTitle().remove(QStringLiteral("[*]")) ==
             QStringLiteral("Безымянный документ.md — mdeditor"));
 }
@@ -413,12 +415,12 @@ void TestMainWindow::closeAsksAboutUnsavedChanges() {
     const QString path = fileName(QStringLiteral("при закрытии.md"));
     typeText(text);
 
-    // The user cancels: the window stays open.
+    // Пользователь отменяет: окно остаётся открытым.
     dialogs_->expectMessage(QMessageBox::Cancel);
     QVERIFY(!window_->close());
     QVERIFY(window_->isVisible());
 
-    // The user saves: the file is written, and the window closes.
+    // Пользователь сохраняет: файл записан, и окно закрывается.
     dialogs_->expectMessage(QMessageBox::Save);
     dialogs_->expectFile(path);
     QVERIFY(window_->close());
@@ -438,7 +440,7 @@ void TestMainWindow::exportHtmlWritesPage() {
     QVERIFY(html.contains(QStringLiteral("<title>Титул</title>")));
     QVERIFY(html.contains(QStringLiteral("<h1>Титул</h1>")));
     QVERIFY(html.contains(QStringLiteral("<strong>жирный</strong>")));
-    // An export is not a saving of the document.
+    // Экспорт не является сохранением документа.
     QVERIFY(window_->isWindowModified());
 }
 
@@ -464,7 +466,7 @@ void TestMainWindow::cancelledExportWritesNothing() {
 }
 
 void TestMainWindow::previewOpensLinks() {
-    // A document with a link to a file next to it and a link to the web.
+    // Документ со ссылкой на файл рядом с ним и ссылкой в сеть.
     const QString document = fileName(QStringLiteral("документ.md"));
     DocumentIO::saveMarkdown(
         document, QStringLiteral("[файл](соседний.txt)\n\n[сайт](https://example.com/страница)\n\n"
@@ -478,7 +480,8 @@ void TestMainWindow::previewOpensLinks() {
     dialogs_->expectMessage(QMessageBox::Ok);
     window_->openFile(document);
 
-    // The panel asks the system to open the address the way it does for a click on the link.
+    // Панель просит систему открыть адрес так же, как она делает это для
+    // щелчка по ссылке.
     const auto click = [this](const QString& link) {
         QMetaObject::invokeMethod(preview(), "anchorClicked", Q_ARG(QUrl, QUrl(link)));
     };
@@ -491,7 +494,7 @@ void TestMainWindow::previewOpensLinks() {
     QTRY_COMPARE(receiver.opened.size(), 2);
     QCOMPARE(receiver.opened.last(), QUrl(QStringLiteral("https://example.com/страница")));
 
-    // A link to a file that is not there is told about instead of being opened.
+    // Ссылка на файл, которого нет, о которой сообщается вместо открытия.
     click(QStringLiteral("нет-файла.txt"));
     QTRY_VERIFY(dialogs_->isDone());
     QTest::qWait(50);
@@ -502,7 +505,7 @@ void TestMainWindow::previewOpensLinks() {
 }
 
 int main(int argc, char* argv[]) {
-    // The dialogs of Qt are used: the dialogs of the window system cannot be answered from a test.
+    // Используются диалоги Qt: диалоги оконной системы нельзя ответить из теста.
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication application(argc, argv);
     TestMainWindow test;
