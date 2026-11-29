@@ -29,20 +29,21 @@ using mdeditor::TextStyle;
 
 namespace {
 
-// Writes a picture of one color. Returns a null image when the file cannot be written.
+// Записывает картинку одного цвета. Возвращает нулевое изображение, когда
+// файл не удаётся записать.
 QImage writeImage(const QString& path, int width, int height) {
     QImage image(width, height, QImage::Format_ARGB32);
     image.fill(Qt::red);
     return image.save(path) ? image : QImage();
 }
 
-// The picture that the document shows for the image with the given address.
-// It is null when the document has no such picture.
+// Картинка, которую документ показывает для изображения с данным адресом.
+// Она нулевая, когда у документа нет такой картинки.
 QImage imageOf(const QTextDocument& document, const QString& address) {
     return document.resource(QTextDocument::ImageResource, QUrl(address)).value<QImage>();
 }
 
-// The formats of the images of the document in the order of the text.
+// Форматы изображений документа в порядке текста.
 QList<QTextImageFormat> imageFormats(const QTextDocument& document) {
     QList<QTextImageFormat> formats;
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
@@ -55,6 +56,17 @@ QList<QTextImageFormat> imageFormats(const QTextDocument& document) {
     return formats;
 }
 
+// Первое семейство шрифта формата, каким бы образом версия Qt его ни
+// называла.
+QString fontFamilyOf(const QTextCharFormat& format) {
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    return format.fontFamily();
+#else
+    // В Qt 6 семейства хранятся как QVariant.
+    return format.fontFamilies().toStringList().value(0);
+#endif
+}
+
 QTextBlock blockOfText(const QTextDocument& document, const QString& text) {
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         if (block.text() == text) return block;
@@ -62,7 +74,7 @@ QTextBlock blockOfText(const QTextDocument& document, const QString& text) {
     return QTextBlock();
 }
 
-// The character format of the part of the document that consists of the given text.
+// Формат символа части документа, которая состоит из данного текста.
 QTextCharFormat formatOfText(const QTextDocument& document, const QString& text) {
     for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
         for (QTextBlock::iterator it = block.begin(); !it.atEnd(); ++it) {
@@ -76,8 +88,8 @@ QTextCharFormat formatOfText(const QTextDocument& document, const QString& text)
 
 }  // namespace
 
-// The document that the preview shows and that the PDF export prints: what
-// the rich text engine of Qt makes of the Markdown text.
+// Документ, который показывает предпросмотр и который печатает экспорт в
+// PDF: что движок форматированного текста Qt делает из текста Markdown.
 class TestRichText : public QObject {
     Q_OBJECT
 
@@ -124,7 +136,7 @@ void TestRichText::headings() {
     QVERIFY(second.font().pointSizeF() < first.font().pointSizeF());
 
     const QTextCharFormat text = formatOfText(*document, QStringLiteral("Текст"));
-    // The text has no font of its own: it takes the font of the document.
+    // У текста нет своего собственного шрифта: он берёт шрифт документа.
     QVERIFY(!text.hasProperty(QTextFormat::FontFamily));
     QCOMPARE(document->defaultFont().pointSizeF(), textSize);
     QCOMPARE(document->defaultFont().family(), style_.fontFamily);
@@ -133,10 +145,10 @@ void TestRichText::headings() {
 void TestRichText::codeBlock() {
     const auto document = createRichTextDocument(
         QStringLiteral("```\nстрока 1\nстрока 2\n```"), QString(), style_, nullptr);
-    // Every line of the code is a line of its own in the font of the code.
+    // Каждая строка кода — строка своя, в шрифте кода.
     const QTextBlock first = blockOfText(*document, QStringLiteral("строка 1"));
     QVERIFY(first.isValid());
-    QCOMPARE(QTextCursor(first).charFormat().fontFamily(), style_.codeFontFamily);
+    QCOMPARE(fontFamilyOf(QTextCursor(first).charFormat()), style_.codeFontFamily);
     QVERIFY(blockOfText(*document, QStringLiteral("строка 2")).isValid());
 }
 
@@ -160,7 +172,7 @@ void TestRichText::lists() {
 void TestRichText::taskList() {
     const auto document = createRichTextDocument(
         QStringLiteral("- [ ] купить хлеб\n- [x] сделать дело"), QString(), style_, nullptr);
-    // The engine cannot draw the box of a task, so the box stands as a character.
+    // Движок не может нарисовать коробку задачи, поэтому коробка стоит символом.
     QVERIFY(blockOfText(*document, QStringLiteral("☐ купить хлеб")).isValid());
     QVERIFY(blockOfText(*document, QStringLiteral("☑ сделать дело")).isValid());
 }
@@ -170,7 +182,7 @@ void TestRichText::blockQuote() {
         createRichTextDocument(QStringLiteral("> цитата"), QString(), style_, nullptr);
     const QTextBlock block = blockOfText(*document, QStringLiteral("цитата"));
     QVERIFY(block.isValid());
-    // A quotation stands apart from the rest of the text.
+    // Цитата стоит отдельно от остального текста.
     QVERIFY(block.blockFormat().leftMargin() > 0);
 }
 
@@ -186,14 +198,14 @@ void TestRichText::table() {
     QCOMPARE(table->columns(), 2);
     QCOMPARE(table->cellAt(1, 0).firstCursorPosition().block().text(), QStringLiteral("a"));
     QCOMPARE(table->cellAt(1, 1).firstCursorPosition().block().text(), QStringLiteral("1"));
-    // The markup inside a cell is shown too.
+    // Разметка внутри ячейки тоже показывается.
     QCOMPARE(table->cellAt(1, 1).firstCursorPosition().charFormat().fontWeight(),
              int(QFont::Bold));
 
-    // The columns have the alignment that the table asks for.
+    // Колонки имеют выравнивание, которое запрашивает таблица.
     const auto alignment = [table](int row, int column) {
-        // The way of aligning is what matters here, not the flag that tells
-        // that the alignment is absolute.
+        // Здесь важен способ выравнивания, а не флаг, который говорит, что
+        // выравнивание абсолютное.
         return table->cellAt(row, column).firstCursorPosition().blockFormat().alignment() &
                (Qt::AlignLeft | Qt::AlignRight | Qt::AlignHCenter | Qt::AlignJustify);
     };
@@ -210,10 +222,10 @@ void TestRichText::inlineMarkup() {
     QVERIFY(formatOfText(*document, QStringLiteral("курсив")).fontItalic());
     QCOMPARE(formatOfText(*document, QStringLiteral("жирный")).fontWeight(), int(QFont::Bold));
     QVERIFY(formatOfText(*document, QStringLiteral("зачёркнутый")).fontStrikeOut());
-    // The address is the value of the attribute: the letters outside ASCII are written as codes in it.
+    // Адрес является значением атрибута: буквы вне ASCII записаны в нём кодами.
     QCOMPARE(formatOfText(*document, QStringLiteral("ссылка")).anchorHref(),
              QStringLiteral("/%D0%B0%D0%B4%D1%80%D0%B5%D1%81"));
-    QCOMPARE(formatOfText(*document, QStringLiteral("код")).fontFamily(), style_.codeFontFamily);
+    QCOMPARE(fontFamilyOf(formatOfText(*document, QStringLiteral("код"))), style_.codeFontFamily);
 }
 
 void TestRichText::loadsImages() {
@@ -227,7 +239,7 @@ void TestRichText::loadsImageOfPathWithSpaces() {
     const QString folder = directory_.filePath(QStringLiteral("папка"));
     QVERIFY(QDir().mkpath(folder));
     QVERIFY(!writeImage(folder + QStringLiteral("/a b.png"), 5, 4).isNull());
-    // The spaces and the letters outside ASCII are written as codes in the address.
+    // Пробелы и буквы вне ASCII записаны в адресе кодами.
     const QString address = QStringLiteral("%D0%BF%D0%B0%D0%BF%D0%BA%D0%B0/a%20b.png");
     const auto document =
         createRichTextDocument(QStringLiteral("![x](%1)").arg(address), directory_.path(),
@@ -238,13 +250,13 @@ void TestRichText::loadsImageOfPathWithSpaces() {
 void TestRichText::leavesPlaceholderForMissingImage() {
     const auto document = createRichTextDocument(
         QStringLiteral("![x](нет-файла.png)"), directory_.path(), style_, nullptr);
-    // The document keeps the place of the image: the engine shows its own sign there.
+    // Документ сохраняет место изображения: движок показывает там свой собственный знак.
     QCOMPARE(imageFormats(*document).size(), 1);
     QVERIFY(imageOf(*document, QStringLiteral("нет-файла.png")).isNull());
 }
 
 void TestRichText::leavesRemoteImageAlone() {
-    // The program does not go to the network for the images.
+    // Программа не ходит в сеть за изображениями.
     const QString address = QStringLiteral("https://example.com/x.png");
     const auto document =
         createRichTextDocument(QStringLiteral("![x](%1)").arg(address), directory_.path(),
@@ -263,17 +275,17 @@ void TestRichText::fitsWideImages() {
 
     const QList<QTextImageFormat> formats = imageFormats(*document);
     QCOMPARE(formats.size(), 2);
-    // The wide image is made narrower. Its proportions stay.
+    // Широкое изображение сужается. Его пропорции сохраняются.
     QCOMPARE(formats.at(0).width(), 300.0);
     QCOMPARE(formats.at(0).height(), 60.0);
-    // The narrow image is left alone.
+    // Узкое изображение остаётся как есть.
     QVERIFY(!formats.at(1).hasProperty(QTextFormat::ImageWidth));
 }
 
 void TestRichText::fitsImagesForPrinter() {
-    // A page of a PDF has many more dots than the screen has pixels in the
-    // same place: a small image can be wider than the page. The device that
-    // will paint the document tells how much wider a pixel is there.
+    // У страницы PDF гораздо больше точек, чем пикселей у экрана на том же
+    // месте: небольшое изображение может быть шире страницы. Устройство,
+    // которое будет рисовать документ, говорит, насколько больше там пиксель.
     const QString directory = directory_.path();
     QVERIFY(!writeImage(directory + QStringLiteral("/i.png"), 100, 50).isNull());
     const auto document =
@@ -285,8 +297,8 @@ void TestRichText::fitsImagesForPrinter() {
     const qreal pageWidth = pdf.pageLayout().paintRectPixels(pdf.resolution()).width();
     fitImagesToWidth(*document, 300, &pdf);
 
-    // Laid out for the same device, the image is 300 dots wide and keeps its
-    // proportions.
+    // Свёрстанное для того же устройства изображение имеет ширину 300 точек
+    // и сохраняет свои пропорции.
     document->documentLayout()->setPaintDevice(&pdf);
     document->setPageSize(QSizeF(pageWidth, 1000000));
     const QTextLine line = document->begin().layout()->lineAt(0);
@@ -297,7 +309,7 @@ void TestRichText::fitsImagesForPrinter() {
 }
 
 void TestRichText::fittedImageFitsPageOfPrinter() {
-    // The image is fitted into the width that the text of the page has.
+    // Изображение подгоняется под ширину, которую имеет текст страницы.
     const QString directory = directory_.path();
     QVERIFY(!writeImage(directory + QStringLiteral("/wide.png"), 4000, 600).isNull());
     const auto document =
@@ -310,17 +322,16 @@ void TestRichText::fittedImageFitsPageOfPrinter() {
     const qreal textWidth = pageWidth - 2 * ((2.0 / 2.54) * pdf.resolution());
     fitImagesToWidth(*document, textWidth, &pdf);
 
-    // The engine lays the document out for the page the way the printing does.
+    // Движок верстает документ для страницы так, как это делает печать.
     document->documentLayout()->setPaintDevice(&pdf);
     document->setPageSize(QSizeF(pageWidth, 1000000));
     const QTextBlock block = blockOfText(*document, QString(QChar::ObjectReplacementCharacter));
     QVERIFY(block.isValid());
-    // The image is the whole line: the natural width of the line is its width.
+    // Изображение занимает целую строку: естественная ширина строки — его ширина.
     const qreal imageWidth = block.layout()->lineAt(0).naturalTextWidth();
-    // The image goes neither beyond the text of the page nor away from its
-    // edges.
+    // Изображение не выходит ни за текст страницы, ни от её краёв.
     QVERIFY2(imageWidth <= textWidth,
-             qPrintable(QStringLiteral("The image is %1 wide, the text of the page is %2.")
+             qPrintable(QStringLiteral("Изображение имеет ширину %1, текст страницы — %2.")
                             .arg(imageWidth)
                             .arg(textWidth)));
     QVERIFY(imageWidth > textWidth * 0.95);
@@ -332,16 +343,16 @@ void TestRichText::narrowImageKeepsSize() {
     const auto document =
         createRichTextDocument(QStringLiteral("![x](i.png)"), directory, style_, nullptr);
 
-    // The image fits: it has no size of its own.
+    // Изображение помещается: у него нет собственного размера.
     fitImagesToWidth(*document, 300);
     QVERIFY(!imageFormats(*document).first().hasProperty(QTextFormat::ImageWidth));
 
-    // The panel becomes narrow: the image is made smaller.
+    // Панель становится узкой: изображение уменьшается.
     fitImagesToWidth(*document, 50);
     QCOMPARE(imageFormats(*document).first().width(), 50.0);
     QCOMPARE(imageFormats(*document).first().height(), 25.0);
 
-    // The panel becomes wide again: the image is itself again.
+    // Панель снова становится широкой: изображение снова само по себе.
     fitImagesToWidth(*document, 300);
     QVERIFY(!imageFormats(*document).first().hasProperty(QTextFormat::ImageWidth));
 }
@@ -352,7 +363,7 @@ void TestRichText::imageCacheRemembersImage() {
 
     ImageCache cache;
     QVERIFY(!cache.image(path).isNull());
-    // The file is read once: the picture stays in the memory of the program.
+    // Файл читается один раз: картинка остаётся в памяти программы.
     QVERIFY(QFile::remove(path));
     QVERIFY(!cache.image(path).isNull());
 
@@ -363,8 +374,8 @@ void TestRichText::imageCacheRemembersImage() {
 void TestRichText::imageCacheShrinksHugeImage() {
     const QString path = directory_.filePath(QStringLiteral("huge.png"));
     QVERIFY(!writeImage(path, 5000, 200).isNull());
-    // A picture of thousands of pixels is made smaller: the screen cannot
-    // show more, and the whole picture would take a lot of memory.
+    // Картинка из тысяч пикселей уменьшается: экран не может показать
+    // больше, а целая картинка заняла бы много памяти.
     const QImage image = ImageCache().image(path);
     QVERIFY(image.width() <= 4096);
     QVERIFY(qAbs(image.height() - image.width() * 200 / 5000) <= 1);

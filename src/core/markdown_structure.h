@@ -6,31 +6,31 @@
 
 #include "core/markdown_parser.h"
 
-// The structure of a Markdown document as the converter understands it: which
-// lines form a block and what is inside the containers. Internal header: it is
-// not a part of the interface of the core library.
+// Структура документа Markdown, как её понимает конвертер: какие строки
+// образуют блок и что находится внутри контейнеров. Внутренний заголовок:
+// он не входит в интерфейс библиотеки core.
 namespace mdeditor::md {
 
-// How the lines of a text block are understood.
+// Как понимаются строки текстового блока.
 enum class TextBlockKind {
-    Definitions,     // Link reference definitions only.
+    Definitions,     // Только определения ссылок.
     Paragraph,
-    SetextHeading,   // A paragraph followed by an underline.
+    SetextHeading,   // Абзац, за которым следует подчёркивание.
     Table,
 };
 
 struct TextBlock {
     TextBlockKind kind = TextBlockKind::Paragraph;
-    int end = 0;           // Index of the first line after the block.
-    int headingLevel = 0;  // SetextHeading: the level of the heading.
+    int end = 0;           // Индекс первой строки после блока.
+    int headingLevel = 0;  // SetextHeading: уровень заголовка.
 };
 
 struct ListItem {
-    // The content of the item without the indentation that belongs to the item.
+    // Содержимое элемента без отступа, который принадлежит элементу.
     QStringList lines;
-    // A blank line separates the item from the previous one.
+    // Пустая строка отделяет элемент от предыдущего.
     bool blankLineBefore = false;
-    // The item has blocks that are separated by a blank line.
+    // В элементе есть блоки, разделённые пустой строкой.
     bool blankLineInside = false;
     int blankLinesAfter = 0;
 };
@@ -48,20 +48,20 @@ struct Block {
     };
 
     Kind kind = Kind::Text;
-    // Index of the first line after the block.
+    // Индекс первой строки после блока.
     int end = 0;
     TextBlock text;             // Text
-    QStringList quoteLines;     // Quote: the content without the markers.
+    QStringList quoteLines;     // Quote: содержимое без маркеров.
     std::vector<ListItem> items;  // List
 };
 
-// The block that starts at the line from. The line has to be non-blank and
-// indented by less than four columns.
+// Блок, который начинается со строки from. Строка должна быть непустой и
+// иметь отступ менее четырёх колонок.
 Block nextBlock(const QStringList& lines, int from);
 
-// Whether the last block of the lines is a paragraph that is not closed. Only
-// such a paragraph takes lazy continuation lines: lines without the marker of
-// the block quote or without the indentation of the list item.
+// Является ли последний блок строк абзацем, который не закрыт. Только такой
+// абзац принимает ленивые строки продолжения: строки без маркера цитаты или
+// без отступа элемента списка.
 bool endsWithOpenParagraph(const QStringList& lines);
 
 }  // namespace mdeditor::md

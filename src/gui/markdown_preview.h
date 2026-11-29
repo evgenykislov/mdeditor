@@ -11,20 +11,20 @@ class QWheelEvent;
 
 namespace mdeditor {
 
-// The panel that shows the Markdown text as a rendered document. The document
-// is made anew each time the text is shown.
+// Панель, которая показывает текст Markdown в виде отрендеренного документа.
+// Документ создаётся заново каждый раз, когда текст показывается.
 class MarkdownPreview : public QTextBrowser {
     Q_OBJECT
 
 public:
     explicit MarkdownPreview(QWidget* parent = nullptr);
 
-    // Shows the Markdown text. The relative paths of the images are looked
-    // for in sourceDirectory.
+    // Показывает текст Markdown. Относительные пути изображений ищутся
+    // в sourceDirectory.
     void showMarkdown(const QString& markdown, const QString& sourceDirectory);
     void setStyle(const TextStyle& style);
 
-    // Makes the text of the preview larger or smaller by steps of one point.
+    // Делает текст предпросмотра крупнее или мельче шагами по одному пункту.
     void changeZoom(int steps);
     int zoom() const { return zoom_; }
 
@@ -33,12 +33,12 @@ protected:
     void wheelEvent(QWheelEvent* event) override;
 
 private:
-    // Makes the document of the Markdown text and shows it.
+    // Создаёт документ из текста Markdown и показывает его.
     void render();
-    // Fits the images that are wider than the panel into it.
+    // Подгоняет изображения, которые шире панели, под её ширину.
     void fitImages();
-    // Opens the link with the program of the system. A relative address
-    // stands for a file next to the Markdown file.
+    // Открывает ссылку программой системы. Относительный адрес означает
+    // файл рядом с файлом Markdown.
     void openLink(const QUrl& link);
 
     QString markdown_;
@@ -46,7 +46,7 @@ private:
     TextStyle style_;
     int zoom_ = 0;
     ImageCache images_;
-    // What the panel says when there is no text to show.
+    // Что панель говорит, когда показывать нечего.
     QLabel* placeholder_;
 };
 

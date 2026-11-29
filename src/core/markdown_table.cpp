@@ -7,8 +7,9 @@
 
 namespace mdeditor::md {
 
-// Splits a table row into cells. A pipe inside a code span and an escaped
-// pipe are parts of a cell. The pipes at both ends of the row are optional.
+// Разбивает строку таблицы на ячейки. Вертикальная черта внутри фрагмента
+// кода и экранированная вертикальная черта являются частями ячейки.
+// Вертикальные черты на обоих концах строки необязательны.
 QStringList splitTableRow(const QString& line) {
     QString row = line.trimmed();
     if (row.startsWith(u'|')) row = row.mid(1);
@@ -17,8 +18,9 @@ QStringList splitTableRow(const QString& line) {
     int position = 0;
     while (position < row.size()) {
         const QChar c = row.at(position);
-        // An escaped pipe is a part of the cell, and the backslash is not:
-        // inside a code span it would be shown.
+        // Экранированная вертикальная черта является частью ячейки, а
+        // обратная косая черта — нет: внутри фрагмента кода она была бы
+        // показана.
         if (c == u'\\' && position + 1 < row.size() && row.at(position + 1) == u'|') {
             cell += row.at(position + 1);
             position += 2;
@@ -29,7 +31,8 @@ QStringList splitTableRow(const QString& line) {
             while (runEnd < row.size() && row.at(runEnd) == u'`') ++runEnd;
             const int closing = codeSpanEnd(row, runEnd, runEnd - position);
             if (closing != -1) {
-                // The escaped pipe stands for the pipe inside the code span too.
+                // Экранированная вертикальная черта означает черту внутри
+                // фрагмента кода тоже.
                 QString code = row.mid(position, closing + (runEnd - position) - position);
                 code.replace(QStringLiteral("\\|"), QStringLiteral("|"));
                 cell += code;
@@ -47,15 +50,15 @@ QStringList splitTableRow(const QString& line) {
         ++position;
     }
     cells << cell.trimmed();
-    // The pipe that closes the row does not make a cell of its own.
+    // Вертикальная черта, закрывающая строку, не делает ячейку своей собственной.
     if (cells.size() > 1 && row.endsWith(u'|') && cells.last().isEmpty()) cells.removeLast();
     return cells;
 }
 
 namespace {
 
-// A cell of a delimiter row: one or more dashes with an optional colon at
-// each end.
+// Ячейка строки-разделителя: один или несколько дефисов с необязательным
+// двоеточием на каждом конце.
 bool parseDelimiterCell(const QString& cell, CellAlignment* alignment) {
     int position = 0;
     const bool isLeft = cell.startsWith(u':');

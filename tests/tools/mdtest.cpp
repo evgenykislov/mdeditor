@@ -3,8 +3,8 @@
 #include <QFile>
 #include <QTextStream>
 
-// Development tool: reads Markdown from standard input and prints the HTML
-// fragment and the title that the converter makes from it.
+// Инструмент разработки: читает Markdown со стандартного ввода и печатает
+// фрагмент HTML и заголовок, которые конвертер делает из него.
 int main() {
     QTextStream input(stdin, QIODevice::ReadOnly);
     input.setCodec("UTF-8");
@@ -12,6 +12,6 @@ int main() {
     QTextStream out(stdout, QIODevice::WriteOnly);
     out.setCodec("UTF-8");
     out << mdeditor::markdownToHtml(markdown) << "\n";
-    out << "TITLE: " << mdeditor::documentTitle(markdown, "<fallback>") << "\n";
+    out << "TITLE: " << mdeditor::documentTitle(markdown, "<запасной>") << "\n";
     return 0;
 }

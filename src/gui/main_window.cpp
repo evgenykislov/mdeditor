@@ -22,8 +22,8 @@
 namespace mdeditor {
 namespace {
 
-// The preview is not made for every keystroke: the typing stays smooth when
-// the document is large.
+// Предпросмотр создаётся не на каждое нажатие клавиши: набор остаётся
+// плавным, когда документ большой.
 constexpr int kPreviewDelayMs = 150;
 
 QString untitledName() { return QStringLiteral("Безымянный документ.md"); }
@@ -39,7 +39,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     splitter_ = new QSplitter(Qt::Horizontal, this);
     splitter_->addWidget(editor_);
     splitter_->addWidget(preview_);
-    // The panels share the window equally, and neither of them can be folded away.
+    // Панели делят окно поровну, и ни одна из них не может быть сложена.
     splitter_->setStretchFactor(0, 1);
     splitter_->setStretchFactor(1, 1);
     splitter_->setChildrenCollapsible(false);
@@ -54,7 +54,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     createActions();
 
-    // The preview follows the text: a little later, when the typing pauses.
+    // Предпросмотр следует за текстом: чуть позже, когда набор приостанавливается.
     connect(editor_, &QPlainTextEdit::textChanged, this, [this] { previewTimer_->start(); });
     connect(previewTimer_, &QTimer::timeout, this, &MainWindow::updatePreview);
     connect(editor_->document(), &QTextDocument::modificationChanged, this,
@@ -67,8 +67,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     updateWindowTitle();
     updateCursorPosition();
 
-    // The program that is run by the tests has no organization name: its
-    // windows leave no traces in the settings of the user.
+    // Программа, которую запускают тесты, не имеет имени организации: её
+    // окна не оставляют следов в настройках пользователя.
     if (QCoreApplication::organizationName().isEmpty()) return;
     const QSettings settings;
     restoreGeometry(settings.value(QStringLiteral("window/geometry")).toByteArray());
@@ -193,7 +193,7 @@ void MainWindow::updatePreview() {
 }
 
 void MainWindow::updateWindowTitle() {
-    // The [*] becomes the mark of a document that has unsaved changes.
+    // [*] становится меткой документа с несохранёнными изменениями.
     const QString name = filePath_.isEmpty() ? QFileInfo(untitledName()).fileName()
                                              : QFileInfo(filePath_).fileName();
     setWindowTitle(QStringLiteral("%1[*] — mdeditor").arg(name));

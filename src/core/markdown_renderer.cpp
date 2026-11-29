@@ -24,16 +24,16 @@ using md::TextBlock;
 using md::kMaxMarkerIndent;
 using md::kTabWidth;
 
-// What the renderer has to know about the blocks around the one it renders.
+// Что рендереру нужно знать о блоках вокруг того, который он рендерит.
 struct BlockStyle {
     const LinkDefinitions* links = nullptr;
     const MarkdownRenderOptions* options = nullptr;
-    // Inside a tight list item paragraphs are not wrapped into <p>.
+    // Внутри элемента плотного списка абзацы не оборачиваются в <p>.
     bool tight = false;
-    // Emitted before the first text of the item: the checkbox of a task.
+    // Выводится перед первым текстом элемента: флажок задачи.
     QString leadingMarkup;
-    // What the rendered blocks are. The renderer of a list item uses it to
-    // decide where the line breaks inside <li> go.
+    // Какими получились отрендеренные блоки. Рендерер элемента списка
+    // использует это, чтобы решить, куда внутри <li> идут разрывы строк.
     int blockCount = 0;
     bool onlyParagraphs = true;
     bool startsWithParagraph = false;
@@ -48,7 +48,7 @@ InlineContext inlineContext(const BlockStyle& style) {
     return context;
 }
 
-// "<tag>content</tag>" followed by a line break.
+// "<tag>content</tag>", за которым следует разрыв строки.
 QString element(const QString& tag, const QString& content) {
     return QStringLiteral("<") + tag + QStringLiteral(">") + content +
            QStringLiteral("</") + tag + QStringLiteral(">\n");
@@ -67,7 +67,7 @@ QString codeBlock(const QStringList& lines, const QString& language) {
 }
 
 QString taskListMarker(bool checked, RenderTarget target) {
-    // The rich text engine of Qt cannot draw <input> elements.
+    // Движок форматированного текста Qt не умеет рисовать элементы <input>.
     if (target == RenderTarget::RichText) {
         return checked ? QStringLiteral("☑ ") : QStringLiteral("☐ ");
     }
@@ -79,7 +79,7 @@ QString tableRow(const QString& tag, const std::vector<CellAlignment>& alignment
                  const QStringList& cells, const InlineContext& context) {
     QString row = QStringLiteral("<tr>\n");
     for (std::size_t column = 0; column < alignments.size(); ++column) {
-        // A row with fewer cells than the header is padded with empty cells.
+        // Строка с меньшим числом ячеек, чем в заголовке, дополняется пустыми ячейками.
         const QString content = static_cast<int>(column) < cells.size()
                                     ? md::renderInline(cells.at(static_cast<int>(column)),
                                                        context)
@@ -104,8 +104,8 @@ QString tableRow(const QString& tag, const std::vector<CellAlignment>& alignment
     return row + QStringLiteral("</tr>\n");
 }
 
-// The first line of the block is the header row, the second one is the
-// delimiter row, the rest of them are the rows of the table.
+// Первая строка блока — строка заголовков, вторая — строка-разделитель,
+// остальные — строки таблицы.
 QString renderTable(const QStringList& lines, int from, int end, const BlockStyle& style) {
     const InlineContext context = inlineContext(style);
     const QStringList header = md::splitTableRow(lines.at(from));
@@ -126,8 +126,8 @@ QString renderTable(const QStringList& lines, int from, int end, const BlockStyl
     return html;
 }
 
-// The lines of a paragraph are joined with line breaks. The indentation of
-// the lines is not a part of the text.
+// Строки абзаца соединяются разрывами строк. Отступ строк не является
+// частью текста.
 QString joinParagraphLines(const QStringList& lines) {
     QString text;
     for (const QString& line : lines) {
@@ -141,7 +141,7 @@ QString renderTextBlock(const QStringList& lines, int from, const TextBlock& blo
                         BlockStyle* style) {
     switch (block.kind) {
     case md::TextBlockKind::Definitions:
-        // Link reference definitions do not have an output of their own.
+        // Определения ссылок не имеют вывода своего собственного.
         return QString();
     case md::TextBlockKind::Paragraph: {
         const QString text =
@@ -160,7 +160,7 @@ QString renderTextBlock(const QStringList& lines, int from, const TextBlock& blo
         return html + text + QStringLiteral("</p>\n");
     }
     case md::TextBlockKind::SetextHeading:
-        // The underline is the last line of the block.
+        // Подчёркивание — последняя строка блока.
         return element(QStringLiteral("h%1").arg(block.headingLevel),
                        md::renderInline(joinParagraphLines(lines.mid(from, block.end - from - 1)),
                                         inlineContext(*style)));
@@ -174,8 +174,8 @@ QString renderList(const QStringList& lines, int from, const Block& block,
                    const BlockStyle& style) {
     const md::ListMarker first = *md::matchListMarker(lines.at(from));
 
-    // The list is loose when its items are separated by blank lines or an
-    // item contains blocks separated by a blank line.
+    // Список свободен, когда его элементы разделены пустыми строками или
+    // элемент содержит блоки, разделённые пустой строкой.
     bool isLoose = false;
     for (const ListItem& item : block.items) isLoose |= item.blankLineBefore || item.blankLineInside;
 
@@ -194,16 +194,16 @@ QString renderList(const QStringList& lines, int from, const Block& block,
         itemStyle.startsWithParagraph = false;
         itemStyle.endsWithParagraph = false;
         QStringList itemLines = item.lines;
-        // A task list item starts with a checkbox.
+        // Элемент списка задач начинается с флажка.
         if (const auto isChecked = md::matchTaskMarker(itemLines.first())) {
             itemLines.first() = md::stripLeadingWhitespace(itemLines.first().mid(3));
             itemStyle.leadingMarkup = taskListMarker(*isChecked, style.options->target);
         }
         QString body = renderBlockSequence(itemLines, &itemStyle);
 
-        // A block element is written on lines of its own inside the item. The
-        // text of a paragraph of a tight list is written right after <li>, and
-        // </li> follows it on the same line.
+        // Блочный элемент записывается на отдельных строках внутри элемента.
+        // Текст абзаца плотного списка записывается сразу после <li>, и
+        // </li> следует за ним на той же строке.
         const bool startsWithText = !isLoose && itemStyle.startsWithParagraph;
         if (!isLoose && itemStyle.endsWithParagraph) body.chop(1);
         const QString afterOpenTag = body.isEmpty() || startsWithText
@@ -249,7 +249,7 @@ QString renderBlock(const QStringList& lines, int from, const Block& block, Bloc
     case Block::Kind::List:
         return renderList(lines, from, block, *style);
     case Block::Kind::Html:
-        // Raw HTML is passed through unchanged.
+        // Сырой HTML проходит через вывод без изменений.
         return QStringList(lines.mid(from, block.end - from)).join(u'\n') + QChar(u'\n');
     case Block::Kind::Text:
         return renderTextBlock(lines, from, block.text, style);
@@ -268,7 +268,7 @@ QString renderBlockSequence(const QStringList& lines, BlockStyle* style) {
         const Block block = md::nextBlock(lines, index);
         const bool isParagraph = block.kind == Block::Kind::Text &&
                                  block.text.kind == md::TextBlockKind::Paragraph;
-        // Link reference definitions have no output: they are not counted.
+        // Определения ссылок не имеют вывода: они не считаются.
         const bool hasOutput =
             block.kind != Block::Kind::Text || block.text.kind != md::TextBlockKind::Definitions;
         if (hasOutput) {
@@ -283,8 +283,8 @@ QString renderBlockSequence(const QStringList& lines, BlockStyle* style) {
     return html;
 }
 
-// The lines of the Markdown text. Line breaks of all kinds become LF, and the
-// line break at the very end of the text does not make an empty line.
+// Строки текста Markdown. Разрывы строк всех видов становятся LF, а разрыв
+// строки в самом конце текста не создаёт пустой строки.
 QStringList splitLines(const QString& text) {
     QString normalized = text;
     if (normalized.startsWith(QChar(0xFEFF))) normalized.remove(0, 1);
@@ -305,14 +305,14 @@ QString plainText(const QString& text) {
 
 QString markdownToHtml(const QString& markdown, const MarkdownRenderOptions& options) {
     const QStringList lines = splitLines(markdown);
-    // Link reference definitions are collected from the whole document first:
-    // a reference link may come before its definition.
+    // Определения ссылок собираются со всего документа заранее: ссылка
+    // может идти раньше своего определения.
     const LinkDefinitions links = md::collectLinkDefinitions(lines);
     BlockStyle style;
     style.links = &links;
     style.options = &options;
     QString html = renderBlockSequence(lines, &style);
-    // Only the line breaks between the blocks are a part of the result.
+    // Только разрывы строк между блоками являются частью результата.
     while (html.endsWith(u'\n')) html.chop(1);
     return html;
 }
@@ -332,19 +332,19 @@ QString documentTitle(const QString& markdown, const QString& fallback) {
             continue;
         }
         const int indent = md::indentation(line);
-        // An indented code block cannot contain a heading.
-        if (indent > kMaxMarkerIndent) continue;
-        const QString content = md::stripTrailing(line.mid(indent));
-        const auto heading = md::matchHeading(content);
-        if (heading && heading->level == 1 && !heading->text.isEmpty()) {
-            return plainText(heading->text);
+        if (indent <= kMaxMarkerIndent && line.at(indent) == u'#') {
+            if (const auto heading = md::matchHeading(line.mid(indent));
+                heading && heading->level == 1 && !heading->text.isEmpty()) {
+                return plainText(heading->text);
+            }
         }
-        // A line followed by a line of '=' characters is a level one heading too.
+        // Строка, за которой следует строка из символов '=', — тоже заголовок
+        // первого уровня.
         if (index + 1 < lines.size() && md::isSetextUnderline(lines.at(index + 1)) &&
             md::setextLevel(md::stripTrailing(lines.at(index + 1).mid(
                                  md::indentation(lines.at(index + 1))))) == 1 &&
-            !md::isThematicBreak(content)) {
-            return plainText(content);
+            !md::isThematicBreak(line.mid(indent))) {
+            return plainText(line.mid(indent));
         }
     }
     return fallback;

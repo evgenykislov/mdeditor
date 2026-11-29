@@ -3,26 +3,28 @@
 namespace mdeditor::md {
 namespace {
 
-// The maximum length of a link label.
+// Максимальная длина метки ссылки.
 constexpr int kMaxLabelLength = 999;
 
-// Whether "mailto:" or "xmpp:" stands before the address that ends at position. The rewind characters before it are a part of the address.
+// Есть ли "mailto:" или "xmpp:" перед адресом, который заканчивается в
+// позиции position. Отматываемые символы перед ним являются частью адреса.
 bool hasProtocol(const char* protocol, const QString& text, int position, int rewind,
                  int maxRewind) {
     const int length = QLatin1String(protocol).size();
     if (length > maxRewind - rewind) return false;
     if (text.mid(position - rewind - length, length) != QLatin1String(protocol)) return false;
-    // The protocol stands at the beginning of the text, or a character that is not a letter or a digit is before it.
+    // Схема стоит в начале текста, или перед ней стоит символ, который не
+    // является буквой или цифрой.
     return length == maxRewind - rewind ||
            !isAsciiAlphanumeric(text.at(position - rewind - length - 1));
 }
 
 }  // namespace
 
-// Handles the ']' that may close a link or an image. When the text between
-// the brackets is not a link, the bracket stays as text.
+// Обрабатывает ']', который может закрывать ссылку или изображение. Когда
+// текст между скобками не является ссылкой, скобка остаётся текстом.
 void InlineParser::handleCloseBracket() {
-    // Consume the bracket.
+    // Использовать скобку.
     ++position_;
     const int initialPosition = position_;
     if (brackets_.empty()) {
@@ -31,7 +33,7 @@ void InlineParser::handleCloseBracket() {
     }
     const Bracket opener = brackets_.back();
     const bool isImage = opener.image;
-    // A link cannot contain another link.
+    // Ссылка не может содержать другую ссылку.
     if (!isImage && noLinkOpeners_) {
         brackets_.pop_back();
         append(InlineNode::Type::Text, QStringLiteral("]"));
@@ -43,7 +45,7 @@ void InlineParser::handleCloseBracket() {
     QString title;
     bool isLink = false;
 
-    // An inline link: its destination and its optional title are in parentheses.
+    // Встроенная ссылка: её адрес и необязательный заголовок стоят в круглых скобках.
     if (peek() == u'(') {
         int current = position_ + 1;
         while (current < text_.size() && isSpace(text_.at(current))) ++current;
@@ -53,7 +55,7 @@ void InlineParser::handleCloseBracket() {
             const int destinationEnd = current + length;
             int titleStart = destinationEnd;
             while (titleStart < text_.size() && isSpace(text_.at(titleStart))) ++titleStart;
-            // The title has to be separated from the destination by whitespace.
+            // Заголовок должен быть отделён от адреса пробельными символами.
             int titleEnd = titleStart;
             if (titleStart != destinationEnd) titleEnd += scanLinkTitle(text_, titleStart);
             int end = titleEnd;
@@ -67,8 +69,8 @@ void InlineParser::handleCloseBracket() {
         }
     }
 
-    // A reference link: its label is in brackets after the text of the link,
-    // or the text of the link is the label.
+    // Ссылка по метке: её метка стоит в скобках после текста ссылки, или
+    // текст ссылки сам является меткой.
     if (!isLink) {
         position_ = afterTextPosition;
         QString label;
@@ -80,8 +82,8 @@ void InlineParser::handleCloseBracket() {
         } else {
             position_ = initialPosition;
         }
-        // The text of the link is the label of a shortcut reference. It is
-        // not looked up when the text has another bracket in it.
+        // Текст ссылки является меткой короткой ссылки. Он не ищется, когда
+        // в тексте есть другая скобка.
         if ((!hasLabel || label.isEmpty()) && !opener.bracketAfter) {
             label = text_.mid(opener.position, initialPosition - opener.position - 1);
             hasLabel = label.size() <= kMaxLabelLength;
@@ -97,7 +99,7 @@ void InlineParser::handleCloseBracket() {
     }
 
     if (!isLink) {
-        // The bracket stays as text, but it cannot open a link anymore.
+        // Скобка остаётся текстом, но она больше не может открыть ссылку.
         brackets_.pop_back();
         position_ = initialPosition;
         append(InlineNode::Type::Text, QStringLiteral("]"));
@@ -107,22 +109,22 @@ void InlineParser::handleCloseBracket() {
     InlineNode* link = appendLink(destination, isImage ? InlineNode::Type::Image
                                                       : InlineNode::Type::Link);
     link->title = title;
-    // The text of the link is what follows the bracket. The link itself is
-    // at the end of the list until it takes its place after the bracket.
+    // Текст ссылки — это то, что следует за скобкой. Сама ссылка находится
+    // в конце списка, пока не займёт своё место после скобки.
     InlineTree::moveNodesBetween(opener.node, link, link);
     InlineTree::insertAfter(opener.node, link);
     InlineTree::unlink(opener.node);
 
-    // The emphasis inside the text of the link is paired here: it cannot
-    // spread outside of the link.
+    // Выделение внутри текста ссылки спаривается здесь: оно не может
+    // распространиться за пределы ссылки.
     processEmphasis(opener.position);
     brackets_.pop_back();
     if (!isImage) noLinkOpeners_ = true;
 }
 
-// The length of the valid domain that starts at start, or 0 when there is
-// none. The domain has to have a dot, unless allowShort is set. An underscore
-// is not allowed in one of its last two segments.
+// Длина допустимого домена, который начинается в позиции start, или 0,
+// когда его нет. Домен должен иметь точку, если allowShort не установлен.
+// Знак подчёркивания не допускается в одном из его двух последних сегментов.
 int InlineParser::domainLength(int start, bool allowShort) const {
     const int size = text_.size() - start;
     int dots = 0;
@@ -131,7 +133,7 @@ int InlineParser::domainLength(int start, bool allowShort) const {
     int i = 1;
     for (; i < size - 1; ++i) {
         int index = start + i;
-        // An escaped character is a part of the domain.
+        // Экранированный символ является частью домена.
         if (text_.at(index) == u'\\' && i < size - 2) ++index;
         const QChar c = text_.at(index);
         if (c == u'_') {
@@ -149,8 +151,8 @@ int InlineParser::domainLength(int start, bool allowShort) const {
     return i;
 }
 
-// The end of a bare address that starts at start and goes on up to end: the
-// punctuation at the end of the address is not a part of it.
+// Конец голого адреса, который начинается в позиции start и идёт до end:
+// знак препинания в конце адреса не является его частью.
 int InlineParser::addressEnd(int start, int end) const {
     int opening = 0;
     int closing = 0;
@@ -170,14 +172,14 @@ int InlineParser::addressEnd(int start, int end) const {
     while (end > start) {
         const QChar c = text_.at(end - 1);
         if (c == u')') {
-            // A closing bracket that has no opening one is not a part of the address.
+            // Закрывающая скобка, у которой нет открывающей, не является частью адреса.
             if (closing <= opening) break;
             --closing;
             --end;
         } else if (punctuation.contains(c)) {
             --end;
         } else if (c == u';') {
-            // A character reference, such as "&copy;", is not a part of it either.
+            // Символьная ссылка, такая как "&copy;", тоже не является его частью.
             int entity = end - 2;
             while (entity > start && isAsciiLetter(text_.at(entity))) --entity;
             if (entity < end - 2 && text_.at(entity) == u'&') {
@@ -192,13 +194,13 @@ int InlineParser::addressEnd(int start, int end) const {
     return end;
 }
 
-// An address that starts with "www.": the link gets the "http://" scheme.
+// Адрес, который начинается с "www.": ссылка получает схему "http://".
 bool InlineParser::matchWwwAutolink() {
-    // A bare address is not looked for inside the text of a link.
+    // Голый адрес не ищется внутри текста ссылки.
     if (!brackets_.empty()) return false;
     const int start = position_;
-    // The address has to be separated from the text before it. Only the
-    // characters that can end markup may stand right before it.
+    // Адрес должен быть отделён от текста перед ним. Прямо перед ним могут
+    // стоять только символы, которыми может заканчиваться разметка.
     if (start > 0) {
         const QChar before = text_.at(start - 1);
         if (!QStringLiteral("*_~(").contains(before) && !isSpace(before)) return false;
@@ -218,12 +220,12 @@ bool InlineParser::matchWwwAutolink() {
     return true;
 }
 
-// An address with the scheme http, https or ftp.
+// Адрес со схемой http, https или ftp.
 bool InlineParser::matchUrlAutolink() {
     if (!brackets_.empty()) return false;
     const int colon = position_;
     if (text_.mid(colon + 1, 2) != QLatin1String("//")) return false;
-    // The scheme has been written as text already: it is taken back from there.
+    // Схема уже записана как текст: она берётся обратно оттуда.
     int rewind = 0;
     while (rewind < colon && isAsciiLetter(text_.at(colon - rewind - 1))) ++rewind;
     const QString scheme = text_.mid(colon - rewind, rewind + 1).toLower();
@@ -253,13 +255,13 @@ bool InlineParser::matchUrlAutolink() {
     return true;
 }
 
-// Email addresses in the text: they are not looked for inside links, where
-// the text is a part of the link already.
+// Адреса электронной почты в тексте: они не ищутся внутри ссылок, где текст
+// уже является частью ссылки.
 void InlineParser::linkEmailAddresses() { linkEmailAddressesIn(root_); }
 
 void InlineParser::linkEmailAddressesIn(InlineNode* parent) {
-    // The text that the markup characters split is joined back: an address
-    // may have such characters in it.
+    // Текст, который разбили символы разметки, соединяется обратно: в адресе
+    // могут быть такие символы.
     for (InlineNode* node = parent->firstChild; node != nullptr; node = node->next) {
         if (node->type != InlineNode::Type::Text) continue;
         while (node->next != nullptr && node->next->type == InlineNode::Type::Text) {
@@ -279,13 +281,13 @@ void InlineParser::linkEmailAddressesIn(InlineNode* parent) {
     }
 }
 
-// Finds the email addresses in the text of the node. The node is split: it
-// keeps the text before the first address, and node is replaced by the node
-// that holds the text after it.
+// Ищет адреса электронной почты в тексте узла. Узел разделяется: он
+// оставляет себе текст перед первым адресом, а node заменяется узлом,
+// который содержит текст после него.
 void InlineParser::linkEmailAddressInText(InlineNode*& node) {
     const QString data = node->literal;
-    // The search goes on in the part of the text that starts at start. The
-    // '@' is looked for from offset inside it.
+    // Поиск продолжается в части текста, которая начинается в позиции start.
+    // '@' ищется от смещения offset внутри неё.
     int start = 0;
     int offset = 0;
     int remaining = data.size();
@@ -298,13 +300,12 @@ void InlineParser::linkEmailAddressInText(InlineNode*& node) {
         bool addMailto = true;
         bool isXmpp = false;
 
-        // The part before the '@' is scanned again when another '@' is
-        // found after it.
+        // Часть перед '@' сканируется заново, когда после неё найден другой '@'.
         bool restart = true;
         while (restart) {
             restart = false;
 
-            // How many characters before the '@' are a part of the address.
+            // Сколько символов перед '@' являются частью адреса.
             int rewind = 0;
             for (rewind = 0; rewind < maxRewind; ++rewind) {
                 const QChar c = data.at(start + offset + maxRewind - rewind - 1);
@@ -323,20 +324,20 @@ void InlineParser::linkEmailAddressInText(InlineNode*& node) {
                 }
                 break;
             }
-            // Nothing before the '@' can be a part of an address.
+            // Ничто перед '@' не может быть частью адреса.
             if (rewind == 0) {
                 offset += maxRewind + 1;
                 break;
             }
 
-            // The address goes on after the '@' up to a character that it cannot have.
+            // Адрес продолжается после '@' до символа, которого в нём быть не может.
             const int at = start + offset + maxRewind;
             int length = 1;
             for (; length < remaining - offset - maxRewind; ++length) {
                 const QChar c = data.at(at + length);
                 if (isAsciiAlphanumeric(c)) continue;
                 if (c == u'@') {
-                    // The address is looked for again after this '@'.
+                    // Адрес ищется заново после этого '@'.
                     offset += maxRewind + 1;
                     maxRewind = length - 1;
                     restart = true;
@@ -345,7 +346,7 @@ void InlineParser::linkEmailAddressInText(InlineNode*& node) {
                 if (c == u'.' && length < remaining - offset - maxRewind - 1 &&
                     isAsciiAlphanumeric(data.at(at + length + 1))) {
                     ++dots;
-                } else if (c == '/' && isXmpp) {
+                } else if (c == u'/' && isXmpp) {
                     continue;
                 } else if (c != u'-' && c != u'_') {
                     break;
@@ -353,8 +354,8 @@ void InlineParser::linkEmailAddressInText(InlineNode*& node) {
             }
             if (restart) continue;
 
-            // The domain of the address has a dot and does not end with a
-            // hyphen or with an underscore.
+            // Домен адреса имеет точку и не заканчивается дефисом или знаком
+            // подчёркивания.
             const QChar last = data.at(at + length - 1);
             if (length < 2 || dots == 0 || (!isAsciiLetter(last) && last != u'.')) {
                 offset += maxRewind + length;

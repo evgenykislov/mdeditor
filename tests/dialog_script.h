@@ -13,9 +13,9 @@
 #include <QList>
 #include <QString>
 
-// The dialogs that the window opens are modal: they wait for the user inside
-// an event loop of their own. This object answers them from there by a timer:
-// the timer keeps running while a dialog waits.
+// Диалоги, которые открывает окно, модальны: они ждут пользователя внутри
+// собственного цикла событий. Этот объект отвечает им оттуда по таймеру:
+// таймер продолжает работать, пока диалог ждёт.
 class DialogScript : public QObject {
     Q_OBJECT
 
@@ -25,35 +25,35 @@ public:
         connect(&timer_, &QTimer::timeout, this, &DialogScript::answer);
     }
 
-    // Starts watching for dialogs.
+    // Начинает следить за диалогами.
     void arm() { timer_.start(); }
 
-    // The file dialog that opens next gets the file and is accepted.
+    // Открывающийся следующим файловый диалог получает файл и принимается.
     void expectFile(const QString& path) {
         steps_.append(Step{Kind::File, path, QMessageBox::NoButton});
     }
 
-    // The file dialog that opens next is cancelled.
+    // Открывающийся следующим файловый диалог отменяется.
     void expectCancel() { steps_.append(Step{Kind::Cancel, QString(), QMessageBox::NoButton}); }
 
-    // The message box that opens next gets the button.
+    // Открывающееся следующим окно сообщения получает кнопку.
     void expectMessage(QMessageBox::StandardButton button) {
         steps_.append(Step{Kind::Message, QString(), button});
     }
 
-    // Whether every dialog that was expected has been answered.
+    // Ответлен ли каждый из ожидавшихся диалогов.
     bool isDone() const { return steps_.isEmpty(); }
 
-    // Whether a dialog opened that was not expected. Such a dialog is closed
-    // at once, so that the test goes on and fails instead of waiting forever.
+    // Открылся ли диалог, которого не ждали. Такой диалог закрывается сразу,
+    // чтобы тест продолжился и провалился, а не ждал вечно.
     bool sawUnexpected() const { return sawUnexpected_; }
 
 private:
     void answer() {
         QWidget* modal = QApplication::activeModalWidget();
         if (modal == nullptr) return;
-        // A question of the file dialog itself, such as whether a file may be
-        // replaced, is answered with yes: it is a part of choosing the file.
+        // Вопрос самого файлового диалога, например о том, можно ли
+        // заменить файл, отвечает да: он является частью выбора файла.
         auto* box = qobject_cast<QMessageBox*>(modal);
         if (box != nullptr && qobject_cast<QFileDialog*>(box->parentWidget()) != nullptr &&
             box->button(QMessageBox::Yes) != nullptr) {
@@ -83,9 +83,9 @@ private:
         if (dialog == nullptr) {
             modal->close();
         } else if (step.kind == Kind::File) {
-            // The path is written into the field of the name as the user
-            // would write it. The whole path is written, so that the
-            // directory of the dialog does not matter.
+            // Путь вписывается в поле имени, как вписал бы его
+            // пользователь. Вписывается весь путь, чтобы каталог диалога
+            // не имел значения.
             dialog->findChild<QLineEdit*>(QStringLiteral("fileNameEdit"))->setText(step.path);
             static_cast<QDialog*>(dialog)->accept();
         } else {
@@ -105,7 +105,7 @@ private:
     bool sawUnexpected_ = false;
 };
 
-// Collects the addresses that the program asks the system to open.
+// Собирает адреса, которые программа просит систему открыть.
 class UrlReceiver : public QObject {
     Q_OBJECT
 

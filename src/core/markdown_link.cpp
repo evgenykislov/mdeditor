@@ -8,9 +8,8 @@
 namespace mdeditor::md {
 namespace {
 
-// The text of the lines[from..to) as one text: the lines are joined with
-// line breaks, and the whitespace at the beginning of a line is not a part
-// of the text.
+// Текст строк lines[from..to) как один текст: строки соединяются разрывами
+// строки, а пробельные символы в начале строки не являются частью текста.
 QString paragraphText(const QStringList& lines, int from, int to) {
     QString text;
     for (int index = from; index < to; ++index) {
@@ -28,7 +27,7 @@ int skipSpaces(const QString& text, int position) {
     return position;
 }
 
-// Skips the spaces and at most one line break.
+// Пропускает пробельные символы и не более одного разрыва строки.
 int skipSpacesAndLineBreak(const QString& text, int position) {
     position = skipSpaces(text, position);
     if (position < text.size() && text.at(position) == u'\n') {
@@ -37,17 +36,17 @@ int skipSpacesAndLineBreak(const QString& text, int position) {
     return position;
 }
 
-// Whether only the end of the line or the end of the text follows position.
+// Следуют ли за позицией position только конец строки или конец текста.
 bool isLineEnd(const QString& text, int position) {
     position = skipSpaces(text, position);
     return position == text.size() || text.at(position) == u'\n';
 }
 
-// Parses the link reference definition that starts at position:
-// "[label]: destination \"title\"". The label and the destination with the
-// title are returned without escapes and character references. Returns the
-// position after the definition, which is the beginning of the next line, or
-// position when there is no definition there.
+// Разбирает определение ссылки, которое начинается в позиции position:
+// "[метка]: адрес \"заголовок\"". Метка и адрес с заголовком возвращаются
+// без экранирования и символьных ссылок. Возвращает позицию после
+// определения, то есть начало следующей строки, или position, когда
+// определения там нет.
 int parseReference(const QString& text, int position, QString* label,
                    LinkDefinition* definition) {
     int current = position;
@@ -55,30 +54,31 @@ int parseReference(const QString& text, int position, QString* label,
     if (labelLength == 0 || label->isEmpty()) return position;
     current += labelLength;
 
-    // The colon after the label.
+    // Двоеточие после метки.
     if (current >= text.size() || text.at(current) != u':') return position;
     ++current;
 
-    // The destination: it may be on the next line.
+    // Адрес: он может стоять на следующей строке.
     current = skipSpacesAndLineBreak(text, current);
     QString destination;
     const int destinationLength = scanLinkDestination(text, current, &destination);
     if (destinationLength < 0) return position;
     current += destinationLength;
 
-    // The title is optional: it has to be separated from the destination by
-    // whitespace, and it may be on the next line.
+    // Заголовок необязателен: он должен быть отделён от адреса пробельными
+    // символами и может стоять на следующей строке.
     const int beforeTitle = current;
     current = skipSpacesAndLineBreak(text, current);
     int titleLength = 0;
     if (current != beforeTitle) {
         titleLength = scanLinkTitle(text, current);
-        // What follows the destination is not a title: the definition has none.
+        // То, что следует за адресом, не является заголовком: определения
+        // у него нет.
         current = titleLength > 0 ? current + titleLength : beforeTitle;
     }
     if (!isLineEnd(text, current)) {
-        // Something else follows the title. The definition is still valid
-        // when the destination alone goes with the end of the line.
+        // За заголовком следует что-то ещё. Определение всё же допустимо,
+        // когда один адрес уходит вместе с концом строки.
         if (titleLength == 0) return position;
         current = beforeTitle;
         if (!isLineEnd(text, current)) return position;
@@ -88,7 +88,7 @@ int parseReference(const QString& text, int position, QString* label,
     definition->destination = cleanUrl(destination);
     definition->title = titleLength > 0 ? cleanTitle(text.mid(current - titleLength, titleLength))
                                         : QString();
-    // The definition takes the rest of the line.
+    // Определение забирает остаток строки.
     current = skipSpaces(text, current);
     if (current < text.size() && text.at(current) == u'\n') ++current;
     return current;
@@ -106,7 +106,7 @@ int leadingDefinitionLines(const QStringList& lines, int from, int to) {
         if (next == position) break;
         position = next;
     }
-    // Every definition ends with the line break after it.
+    // Каждое определение заканчивается разрывом строки после него.
     return text.left(position).count(u'\n');
 }
 
@@ -119,7 +119,7 @@ void addLeadingDefinitions(const QStringList& lines, int from, int to,
         LinkDefinition definition;
         const int next = parseReference(text, position, &label, &definition);
         if (next == position) break;
-        // The first definition of a label is the one that counts.
+        // Первое определение метки — то, которое имеет значение.
         const QString key = normalizeLabel(label);
         if (!definitions->contains(key)) definitions->insert(key, definition);
         position = next;
@@ -128,9 +128,8 @@ void addLeadingDefinitions(const QStringList& lines, int from, int to,
 
 namespace {
 
-// The definitions are collected from the whole document, the containers
-// included, but not from the blocks where the text is not Markdown: the code
-// blocks.
+// Определения собираются со всего документа, контейнеры включительно, но
+// не из блоков, где текст не является Markdown: блоков кода.
 void collectDefinitions(const QStringList& lines, LinkDefinitions* definitions) {
     int index = 0;
     while (index < lines.size()) {

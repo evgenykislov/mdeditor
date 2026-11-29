@@ -31,10 +31,13 @@ macOS: слева текст редактируется, справа сразу
 
 ## Сборка и запуск
 
-Требуются CMake 3.16 или новее, компилятор с поддержкой C++17 и Qt 5.15
-или новее (модуль Widgets; на Linux дополнительно пакеты разработки Qt,
-например `qtbase5-dev` в Debian/Ubuntu, `qt5-base` в Arch, `qt5-qtbase-devel`
-в Fedora).
+Требуются CMake 3.16 или новее, компилятор с поддержкой C++17 и Qt —
+модуль Widgets, версия 6 или 5.15+. На Linux дополнительно пакеты разработки
+Qt: например, `qt6-base-dev` или `qtbase5-dev` в Debian/Ubuntu, `qt6-base` /
+`qt5-base` в Arch, `qt6-qtbase-devel` / `qt5-qtbase-devel` в Fedora.
+Предпочитается Qt 6; если установлен только Qt 5, используется он. Когда
+установлены обе версии, выбор можно задать явно: `-DQT_VERSION_MAJOR=5` или
+`=6`.
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON

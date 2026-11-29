@@ -3,21 +3,22 @@
 namespace mdeditor::md {
 namespace {
 
-// Column of a delimiter character in the table of the lowest openers.
+// Колонка символа-разделителя в таблице самых низких открывателей.
 int delimiterColumn(QChar character) {
     return character == u'*' ? 0 : character == u'_' ? 1 : 2;
 }
 
 }  // namespace
 
-// Pairs the runs of delimiters that end inside the range that starts at
-// stackBottom in the text, following the algorithm of CommonMark.
+// Спаривает серии разделителей, которые заканчиваются внутри диапазона,
+// начинающегося в stackBottom, следуя алгоритму CommonMark.
 void InlineParser::processEmphasis(int stackBottom) {
-    // The lowest delimiter that can still open an emphasis for a closer.
-    // There is a boundary for each delimiter character, for the closers that
-    // can open too and for those that cannot, and for each length of the
-    // closer modulo three: when a closer has no opener, the delimiters before
-    // it cannot open an emphasis for the closers of the same kind either.
+    // Самый низкий разделитель, который всё ещё может открыть выделение для
+    // закрывателя. Граница есть для каждого символа-разделителя, для
+    // закрывателей, которые тоже могут открывать, и для тех, которые не
+    // могут, и для каждой длины закрывателя по модулю три: когда у
+    // закрывателя нет открывателя, разделители перед ним тоже не могут
+    // открыть выделение для закрывателей того же вида.
     int openersBottom[3][2][3];
     for (auto& characters : openersBottom) {
         for (auto& canOpen : characters) {
@@ -25,7 +26,7 @@ void InlineParser::processEmphasis(int stackBottom) {
         }
     }
 
-    // The first delimiter of the range is the first closer to look at.
+    // Первый разделитель диапазона — первый закрыватель для рассмотрения.
     Delimiter* closer = nullptr;
     for (Delimiter* candidate = lastDelimiter_;
          candidate != nullptr && candidate->position >= stackBottom;
@@ -43,14 +44,14 @@ void InlineParser::processEmphasis(int stackBottom) {
         const int cell = closer->length % 3;
         const int lowestOpener = openersBottom[column][row][cell];
 
-        // The nearest run that can open an emphasis for the closer.
+        // Ближайшая серия, которая может открыть выделение для закрывателя.
         Delimiter* opener = closer->previous;
         bool isOpened = false;
         while (opener != nullptr && opener->position >= lowestOpener) {
             if (opener->canOpen && opener->character == closer->character) {
-                // When one of the two runs can both open and close, the
-                // lengths of the runs must not sum up to a multiple of three,
-                // unless the length of the closer is a multiple of three.
+                // Когда одна из двух серий может и открывать, и закрывать,
+                // длины серий не должны в сумме давать кратное трём, если
+                // только длина закрывателя сама не кратна трём.
                 const bool isOdd =
                     (closer->canOpen || opener->canClose) && closer->length % 3 != 0 &&
                     (opener->length + closer->length) % 3 == 0;
@@ -69,37 +70,38 @@ void InlineParser::processEmphasis(int stackBottom) {
         } else {
             openersBottom[column][row][cell] = closer->position;
             next = closer->next;
-            // A closer that cannot open is of no use anymore.
+            // Закрыватель, который не может открывать, больше ни на что не годится.
             if (!closer->canOpen) removeDelimiter(closer);
         }
         closer = next;
     }
 
-    // The delimiters of the range are not needed anymore.
+    // Разделители диапазона больше не нужны.
     while (lastDelimiter_ != nullptr && lastDelimiter_->position >= stackBottom) {
         removeDelimiter(lastDelimiter_);
     }
 }
 
-// Makes an emphasis from one or two characters of each of the two runs. The
-// content of the emphasis is what is between the runs. Returns the closer
-// that is looked at next: the same one when characters are left in it.
+// Создаёт выделение из одного или двух символов каждой из двух серий.
+// Содержимым выделения является то, что стоит между сериями. Возвращает
+// закрыватель, который рассматривается следующим: тот же самый, когда в нём
+// остались символы.
 Delimiter* InlineParser::insertEmphasis(Delimiter* opener, Delimiter* closer) {
     const int use =
         opener->node->literal.size() >= 2 && closer->node->literal.size() >= 2 ? 2 : 1;
 
     InlineNode* emphasis = tree_->create(InlineNode::Type::Emphasis);
     emphasis->level = use;
-    // What is between the runs becomes the content of the emphasis.
+    // То, что стоит между сериями, становится содержимым выделения.
     InlineTree::moveNodesBetween(opener->node, closer->node, emphasis);
     InlineTree::insertAfter(opener->node, emphasis);
 
-    // The characters that are left stay outside the emphasis: on the left of
-    // it for the opening run, on the right for the closing one.
+    // Оставшиеся символы остаются снаружи выделения: слева от него для
+    // открывающей серии, справа — для закрывающей.
     opener->node->literal.chop(use);
     closer->node->literal = closer->node->literal.mid(use);
 
-    // The runs between the two are inside the emphasis.
+    // Серии между ними находятся внутри выделения.
     Delimiter* between = closer->previous;
     while (between != nullptr && between != opener) {
         Delimiter* previous = between->previous;
@@ -119,10 +121,10 @@ Delimiter* InlineParser::insertEmphasis(Delimiter* opener, Delimiter* closer) {
     return closer;
 }
 
-// A strikethrough is made by two runs of two tildes. Returns the closer that
-// is looked at next.
+// Зачёркивание создаётся двумя сериями из двух тильд. Возвращает
+// закрыватель, который рассматривается следующим.
 Delimiter* InlineParser::insertStrikethrough(Delimiter* opener, Delimiter* closer) {
-    // Both runs have two tildes, so all of them are used.
+    // Обе серии содержат по две тильды, поэтому используются все они.
     InlineNode* strikethrough = opener->node;
     strikethrough->type = InlineNode::Type::Strikethrough;
     strikethrough->literal.clear();

@@ -6,7 +6,7 @@ class QKeyEvent;
 
 namespace mdeditor {
 
-// The panel where the Markdown text is edited.
+// Панель, в которой редактируется текст Markdown.
 class MarkdownEditor : public QPlainTextEdit {
     Q_OBJECT
 
@@ -17,12 +17,12 @@ protected:
     void keyPressEvent(QKeyEvent* event) override;
 
 private:
-    // Adds columns spaces to the beginning of the lines that the selection
-    // touches. The indentation of the lines is made shorter by columns when
-    // the number is negative.
+    // Добавляет колонки пробелов к началу строк, которых касается выделение.
+    // Отступ строк укорачивается на это число колонок, когда число
+    // отрицательное.
     void indentBy(int columns);
 
-    // The line that has the cursor gets a color of its own.
+    // Строка, в которой стоит курсор, получает свой собственный цвет.
     void highlightCurrentLine();
 };
 
