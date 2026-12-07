@@ -1,8 +1,8 @@
-// Generated from the WHATWG HTML entity table:
+// Сгенерировано по таблице сущностей HTML WHATWG:
 // https://html.spec.whatwg.org/entities.json
-// A named character reference. The name is written without the
-// '&' and ';'. The second code point is zero when the reference
-// stands for one character. The table is sorted by name.
+// Именованная символьная ссылка. Имя записано без '&' и ';'.
+// Вторая кодовая точка равна нулю, когда ссылка означает один символ.
+// Таблица упорядочена по имени.
 struct HtmlEntity {
     char name[32];
     uint codePoints[2];

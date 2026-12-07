@@ -25,10 +25,13 @@ public:
 
     // Документ предпросмотра. Им никто не владеет: владельцем становится
     // вызывающий. Пути изображений отсчитываются от sourceDirectory.
+    // Когда lineMap не равен nullptr, в него записывается соответствие
+    // блоков документа строкам исходника.
     static std::unique_ptr<QTextDocument> createPreviewDocument(const QString& markdown,
                                                                  const QString& sourceDirectory,
                                                                  const TextStyle& style,
-                                                                 ImageCache* images);
+                                                                 ImageCache* images,
+                                                                 SourceLineMap* lineMap = nullptr);
 
     // Автономная HTML-страница с отрендеренным Markdown. Пути изображений
     // становятся относительными к outputDirectory, когда он отличается от

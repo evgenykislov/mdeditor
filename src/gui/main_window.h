@@ -52,6 +52,10 @@ private:
     void updateCursorPosition();
     void showFileError(const std::exception& error);
 
+    // Ставит то, что стоит посередине одной панели, посередине другой.
+    void syncPreviewToEditor();
+    void syncEditorToPreview();
+
     // Спрашивает, следует ли сохранить изменения документа. Возвращает
     // false, когда пользователь решил не продолжать то, что собиралось
     // произойти.
@@ -82,6 +86,9 @@ private:
     QTimer* previewTimer_;
     QString filePath_;
     QString lastDirectory_;
+    // Панели синхронизируются в этот момент: их взаимные вызовы не идут
+    // по кругу.
+    bool syncingPanels_ = false;
 };
 
 }  // namespace mdeditor

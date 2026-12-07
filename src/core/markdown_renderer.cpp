@@ -21,6 +21,7 @@ using md::InlineContext;
 using md::LinkDefinitions;
 using md::ListItem;
 using md::TextBlock;
+using md::isBlank;
 using md::kMaxMarkerIndent;
 using md::kTabWidth;
 
@@ -38,9 +39,23 @@ struct BlockStyle {
     bool onlyParagraphs = true;
     bool startsWithParagraph = false;
     bool endsWithParagraph = false;
+    // Абсолютный номер строки исходника, которую здесь имеет lines[0]:
+    // внутри цитаты и элемента списка строки перенумерованы.
+    int lineBase = 0;
+    // Куда записывать первые строки блоков. Пока списка нет, метки в HTML
+    // не ставятся.
+    std::vector<int>* blockStartLines = nullptr;
 };
 
 QString renderBlockSequence(const QStringList& lines, BlockStyle* style);
+
+// Метка начала блока: невидимая и нулевой ширины. Она позволяет документу
+// предпросмотра найти свои блоки, которым соответствуют строки исходника.
+QString lineMarker(int line, const BlockStyle& style) {
+    if (style.blockStartLines == nullptr) return QString();
+    style.blockStartLines->push_back(style.lineBase + line);
+    return kBlockMark;
+}
 
 InlineContext inlineContext(const BlockStyle& style) {
     InlineContext context;
@@ -54,14 +69,25 @@ QString element(const QString& tag, const QString& content) {
            QStringLiteral("</") + tag + QStringLiteral(">\n");
 }
 
-QString codeBlock(const QStringList& lines, const QString& language) {
+QString codeBlock(const QStringList& lines, const QString& language, BlockStyle* style = nullptr,
+                  int firstLine = 0) {
     QString attributes;
     if (!language.isEmpty()) {
         attributes = QStringLiteral(" class=\"language-") + md::escapeHtml(language) +
                      QStringLiteral("\"");
     }
     QString text;
-    if (!lines.isEmpty()) text = md::escapeHtml(lines.join(u'\n')) + QChar(u'\n');
+    if (!lines.isEmpty()) {
+        // Каждая строка кода — блок своего собственного, поэтому у каждой
+        // своя метка.
+        QStringList marked;
+        marked.reserve(lines.size());
+        for (int index = 0; index < lines.size(); ++index) {
+            marked << (style != nullptr ? lineMarker(firstLine + index, *style) : QString()) +
+                          lines.at(index);
+        }
+        text = md::escapeHtml(marked.join(u'\n')) + QChar(u'\n');
+    }
     return QStringLiteral("<pre><code") + attributes + QStringLiteral(">") + text +
            QStringLiteral("</code></pre>\n");
 }
@@ -76,7 +102,8 @@ QString taskListMarker(bool checked, RenderTarget target) {
 }
 
 QString tableRow(const QString& tag, const std::vector<CellAlignment>& alignments,
-                 const QStringList& cells, const InlineContext& context) {
+                 const QStringList& cells, const InlineContext& context, BlockStyle* style = nullptr,
+                 int rowLine = 0) {
     QString row = QStringLiteral("<tr>\n");
     for (std::size_t column = 0; column < alignments.size(); ++column) {
         // Строка с меньшим числом ячеек, чем в заголовке, дополняется пустыми ячейками.
@@ -98,7 +125,10 @@ QString tableRow(const QString& tag, const std::vector<CellAlignment>& alignment
         case CellAlignment::None:
             break;
         }
-        row += QStringLiteral("<") + tag + attributes + QStringLiteral(">") + content +
+        // Каждая ячейка — блок своего собственного, и все ячейки строки
+        // таблицы указывают на её строку исходника.
+        const QString marker = style != nullptr ? lineMarker(rowLine, *style) : QString();
+        row += QStringLiteral("<") + tag + attributes + QStringLiteral(">") + marker + content +
                QStringLiteral("</") + tag + QStringLiteral(">\n");
     }
     return row + QStringLiteral("</tr>\n");
@@ -106,19 +136,19 @@ QString tableRow(const QString& tag, const std::vector<CellAlignment>& alignment
 
 // Первая строка блока — строка заголовков, вторая — строка-разделитель,
 // остальные — строки таблицы.
-QString renderTable(const QStringList& lines, int from, int end, const BlockStyle& style) {
-    const InlineContext context = inlineContext(style);
+QString renderTable(const QStringList& lines, int from, int end, BlockStyle* style) {
+    const InlineContext context = inlineContext(*style);
     const QStringList header = md::splitTableRow(lines.at(from));
     const std::vector<CellAlignment> alignments =
         *md::matchTableDelimiterRow(lines.at(from + 1), header.size());
     QString html = QStringLiteral("<table>\n<thead>\n");
-    html += tableRow(QStringLiteral("th"), alignments, header, context);
+    html += tableRow(QStringLiteral("th"), alignments, header, context, style, from);
     html += QStringLiteral("</thead>\n");
     if (from + 2 < end) {
         html += QStringLiteral("<tbody>\n");
         for (int index = from + 2; index < end; ++index) {
             html += tableRow(QStringLiteral("td"), alignments, md::splitTableRow(lines.at(index)),
-                             context);
+                             context, style, index);
         }
         html += QStringLiteral("</tbody>\n");
     }
@@ -157,15 +187,16 @@ QString renderTextBlock(const QStringList& lines, int from, const TextBlock& blo
             html += style->leadingMarkup;
             style->leadingMarkup.clear();
         }
-        return html + text + QStringLiteral("</p>\n");
+        return html + lineMarker(from, *style) + text + QStringLiteral("</p>\n");
     }
     case md::TextBlockKind::SetextHeading:
         // Подчёркивание — последняя строка блока.
         return element(QStringLiteral("h%1").arg(block.headingLevel),
+                       lineMarker(from, *style) +
                        md::renderInline(joinParagraphLines(lines.mid(from, block.end - from - 1)),
                                         inlineContext(*style)));
     case md::TextBlockKind::Table:
-        return renderTable(lines, from, block.end, *style);
+        return renderTable(lines, from, block.end, style);
     }
     return QString();
 }
@@ -186,13 +217,22 @@ QString renderList(const QStringList& lines, int from, const Block& block,
         if (first.number != 1) attributes = QStringLiteral(" start=\"%1\"").arg(first.number);
     }
     QString html = QStringLiteral("<") + listTag + attributes + QStringLiteral(">\n");
+    // Номер строки исходника, на которой начинается очередной элемент.
+    int line = from;
     for (const ListItem& item : block.items) {
+        // Пустые строки перед элементом остаются за списком: они потреблены
+        // сбором списка и не являются строками элемента.
+        if (item.blankLineBefore) {
+            while (line < lines.size() && md::isBlank(lines.at(line))) ++line;
+        }
+        const int itemFirstLine = line;
         BlockStyle itemStyle = style;
         itemStyle.tight = !isLoose;
         itemStyle.blockCount = 0;
         itemStyle.onlyParagraphs = true;
         itemStyle.startsWithParagraph = false;
         itemStyle.endsWithParagraph = false;
+        itemStyle.lineBase = itemFirstLine;
         QStringList itemLines = item.lines;
         // Элемент списка задач начинается с флажка.
         if (const auto isChecked = md::matchTaskMarker(itemLines.first())) {
@@ -209,8 +249,14 @@ QString renderList(const QStringList& lines, int from, const Block& block,
         const QString afterOpenTag = body.isEmpty() || startsWithText
                                          ? QString()
                                          : QStringLiteral("\n");
-        html += QStringLiteral("<li>") + afterOpenTag + itemStyle.leadingMarkup + body +
+        // В плотном списке текст элемента идёт прямо внутри <li>: сам <li>
+        // здесь и есть первый блок элемента. В свободном списке метки
+        // ставят внутренние блоки, у которых строки свои.
+        const QString marker = startsWithText ? lineMarker(0, itemStyle) : QString();
+        html += QStringLiteral("<li>") + afterOpenTag + marker + itemStyle.leadingMarkup + body +
                 QStringLiteral("</li>\n");
+        // Строки элемента и пустые строки после него.
+        line += static_cast<int>(item.lines.size()) + item.blankLinesAfter;
     }
     html += QStringLiteral("</") + listTag + QStringLiteral(">\n");
     return html;
@@ -221,7 +267,7 @@ QString renderBlock(const QStringList& lines, int from, const Block& block, Bloc
     const QString content = line.mid(md::indentation(line));
     switch (block.kind) {
     case Block::Kind::IndentedCode:
-        return codeBlock(md::indentedCodeLines(lines, from, block.end), QString());
+        return codeBlock(md::indentedCodeLines(lines, from, block.end), QString(), style, from);
     case Block::Kind::Fence: {
         const Fence fence = *md::matchFence(line);
         const bool isClosed =
@@ -231,10 +277,13 @@ QString renderBlock(const QStringList& lines, int from, const Block& block, Bloc
         for (int index = from + 1; index < contentEnd; ++index) {
             body << md::stripCodeIndentation(lines.at(index), fence.indent);
         }
-        return codeBlock(body, md::unescapeText(fence.infoString.section(u' ', 0, 0)));
+        // Строка с информационной строкой ограждения не является строкой кода.
+        return codeBlock(body, md::unescapeText(fence.infoString.section(u' ', 0, 0)), style,
+                         from + 1);
     }
     case Block::Kind::Heading:
         return element(QStringLiteral("h%1").arg(md::matchHeading(content)->level),
+                       lineMarker(from, *style) +
                        md::renderInline(md::matchHeading(content)->text, inlineContext(*style)));
     case Block::Kind::ThematicBreak:
         return QStringLiteral("<hr>\n");
@@ -242,6 +291,8 @@ QString renderBlock(const QStringList& lines, int from, const Block& block, Bloc
         BlockStyle innerStyle = *style;
         innerStyle.tight = false;
         innerStyle.leadingMarkup.clear();
+        // Содержимое цитаты — те же строки исходника, только без маркеров.
+        innerStyle.lineBase = style->lineBase + from;
         return QStringLiteral("<blockquote>\n") +
                renderBlockSequence(block.quoteLines, &innerStyle) +
                QStringLiteral("</blockquote>\n");
@@ -303,7 +354,8 @@ QString plainText(const QString& text) {
 
 }  // namespace
 
-QString markdownToHtml(const QString& markdown, const MarkdownRenderOptions& options) {
+QString markdownToHtml(const QString& markdown, const MarkdownRenderOptions& options,
+                       std::vector<int>* blockStartLines) {
     const QStringList lines = splitLines(markdown);
     // Определения ссылок собираются со всего документа заранее: ссылка
     // может идти раньше своего определения.
@@ -311,6 +363,7 @@ QString markdownToHtml(const QString& markdown, const MarkdownRenderOptions& opt
     BlockStyle style;
     style.links = &links;
     style.options = &options;
+    style.blockStartLines = blockStartLines;
     QString html = renderBlockSequence(lines, &style);
     // Только разрывы строк между блоками являются частью результата.
     while (html.endsWith(u'\n')) html.chop(1);

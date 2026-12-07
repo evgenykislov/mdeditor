@@ -72,6 +72,37 @@ void loadImages(QTextDocument& document, const QString& sourceDirectory, ImageCa
     }
 }
 
+// Спаривает метки начала блоков со строками исходника и убирает метки из
+// текста документа. Метки идут в документе в том же порядке, в каком
+// рендерер записывал строки: k-я метка говорит о k-й строке. Блок без метки
+// (например, внутренность сырого HTML) просто не попадает в карту.
+void pairBlocksToLines(QTextDocument& document, const std::vector<int>& blockStartLines,
+                       SourceLineMap* lineMap) {
+    // Позиции меток собираются заранее: удаление с конца не сдвигает ещё
+    // не удалённые метки.
+    std::vector<int> marks;
+    lineMap->clear();
+    int found = 0;
+    for (QTextBlock block = document.begin(); block.isValid(); block = block.next()) {
+        if (block.text().startsWith(kBlockMark)) {
+            marks.push_back(block.position());
+            if (found < static_cast<int>(blockStartLines.size())) {
+                lineMap->emplace_back(block.blockNumber(), blockStartLines[found]);
+            }
+            ++found;
+        }
+    }
+    QTextCursor cursor(&document);
+    cursor.beginEditBlock();
+    for (int index = static_cast<int>(marks.size()) - 1; index >= 0; --index) {
+        cursor.setPosition(marks[static_cast<std::size_t>(index)]);
+        cursor.setPosition(marks[static_cast<std::size_t>(index)] + kBlockMark.size(),
+                           QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+    }
+    cursor.endEditBlock();
+}
+
 }  // namespace
 
 QImage ImageCache::image(const QString& path) {
@@ -95,7 +126,8 @@ TextStyle defaultTextStyle() {
 std::unique_ptr<QTextDocument> createRichTextDocument(const QString& markdown,
                                                        const QString& sourceDirectory,
                                                        const TextStyle& style,
-                                                       ImageCache* images) {
+                                                       ImageCache* images,
+                                                       SourceLineMap* lineMap) {
     auto document = std::make_unique<QTextDocument>();
     // Документ создаётся заново при каждом изменении текста, поэтому история
     // отмены ему не нужна.
@@ -105,7 +137,12 @@ std::unique_ptr<QTextDocument> createRichTextDocument(const QString& markdown,
     document->setDefaultFont(font);
     // Таблица стилей должна быть установлена до HTML: она используется, пока HTML читается.
     document->setDefaultStyleSheet(richTextStyleSheet(style.codeFontFamily));
-    document->setHtml(markdownToHtml(markdown, MarkdownRenderOptions{RenderTarget::RichText}));
+    std::vector<int> blockStartLines;
+    document->setHtml(markdownToHtml(markdown, MarkdownRenderOptions{RenderTarget::RichText},
+                                     lineMap != nullptr ? &blockStartLines : nullptr));
+    // Метки в тексте документа не остаются: по ним блоки спариваются со
+    // строками исходника, и метки убираются.
+    if (lineMap != nullptr) pairBlocksToLines(*document, blockStartLines, lineMap);
     // Без собственного кэша документ загружает изображения и забывает их.
     ImageCache ownCache;
     loadImages(*document, sourceDirectory, images != nullptr ? images : &ownCache);

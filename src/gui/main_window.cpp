@@ -12,6 +12,7 @@
 #include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QScrollBar>
 #include <QSettings>
 #include <QSplitter>
 #include <QStatusBar>
@@ -61,6 +62,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             &QMainWindow::setWindowModified);
     connect(editor_, &QPlainTextEdit::cursorPositionChanged, this,
             &MainWindow::updateCursorPosition);
+
+    // Панели следят за прокруткой друг друга: то, что стоит посередине
+    // одной панели, встаёт посередине другой.
+    connect(editor_->verticalScrollBar(), &QScrollBar::valueChanged, this,
+            &MainWindow::syncPreviewToEditor);
+    connect(preview_->verticalScrollBar(), &QScrollBar::valueChanged, this,
+            &MainWindow::syncEditorToPreview);
 
     editor_->document()->setModified(false);
     updatePreview();
@@ -189,7 +197,27 @@ void MainWindow::createActions() {
 }
 
 void MainWindow::updatePreview() {
+    // Внутреннее восстановление позиции предпросмотра не должно дёргать
+    // редактор: панели синхронизируются один раз, по строке посередине
+    // редактора.
+    syncingPanels_ = true;
     preview_->showMarkdown(editor_->toPlainText(), sourceDirectory());
+    syncingPanels_ = false;
+    syncPreviewToEditor();
+}
+
+void MainWindow::syncPreviewToEditor() {
+    if (syncingPanels_) return;
+    syncingPanels_ = true;
+    preview_->centerOnSourceLine(editor_->sourceLineAtViewportMiddle());
+    syncingPanels_ = false;
+}
+
+void MainWindow::syncEditorToPreview() {
+    if (syncingPanels_) return;
+    syncingPanels_ = true;
+    editor_->centerOnSourceLine(preview_->sourceLineAtViewportMiddle());
+    syncingPanels_ = false;
 }
 
 void MainWindow::updateWindowTitle() {

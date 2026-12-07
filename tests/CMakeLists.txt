@@ -1,27 +1,30 @@
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
 
-# Builds a test program and registers it in CTest.
+# Собирает тестовую программу и регистрирует её в CTest.
 function(mdeditor_add_test name library)
     add_executable(${name} ${ARGN})
     target_link_libraries(${name} PRIVATE ${library} ${MDEDITOR_QT}::Test)
     mdeditor_configure_target(${name})
     add_test(NAME ${name} COMMAND ${name})
-    # The tests do not need a display, so they also run where there is none,
-    # such as on a build server.
+    # Тестам не нужен экран, поэтому они работают и там, где его нет,
+    # например на сборочном сервере.
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         TIMEOUT 300
     )
 endfunction()
 
-# The Markdown converter.
+# Конвертер Markdown.
 mdeditor_add_test(tst_markdown mdeditor_core tst_markdown.cpp)
 
-# The files and the two exports.
+# Файлы и два экспорта.
 mdeditor_add_test(tst_document mdeditor_core tst_document.cpp)
 
-# The document that the preview shows and that the PDF export prints.
+# Документ, который показывает предпросмотр и который печатает экспорт в PDF.
 mdeditor_add_test(tst_rich_text mdeditor_core tst_rich_text.cpp)
 
-# The window of the program.
+# Окно программы.
 mdeditor_add_test(tst_main_window mdeditor_gui tst_main_window.cpp dialog_script.h)
+
+# Синхронизация прокрутки панелей окна.
+mdeditor_add_test(tst_scroll_sync mdeditor_gui tst_scroll_sync.cpp)

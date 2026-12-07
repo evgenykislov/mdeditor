@@ -13,6 +13,12 @@ class MarkdownEditor : public QPlainTextEdit {
 public:
     explicit MarkdownEditor(QWidget* parent = nullptr);
 
+    // Строка исходника (дробная), которая стоит посередине видимой части
+    // панели.
+    double sourceLineAtViewportMiddle() const;
+    // Ставит строку исходника посередине видимой части панели.
+    void centerOnSourceLine(double line);
+
 protected:
     void keyPressEvent(QKeyEvent* event) override;
 

@@ -7,42 +7,44 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 
-# Without a choice of the configuration the program is built the way it is
-# run: with optimizations. The preview has to follow the typing without delay.
+# Без выбора конфигурации программа собирается так, как она будет
+# работать: с оптимизациями. Предпросмотр должен следовать за набором
+# без задержки.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-    set(CMAKE_BUILD_TYPE Release CACHE STRING "The configuration of the build." FORCE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Конфигурация сборки." FORCE)
 endif()
 
 include(CTest)
 include(GNUInstallDirs)
 
-# Qt 6 is preferred. Qt 5.15 is the oldest version whose rich text engine
-# knows the Markdown structures that the preview is made of. Pass
-# -DQT_VERSION_MAJOR=5 or =6 to choose it on a system where both are installed.
+# Qt 6 предпочтительна. Qt 5.15 — старейшая версия, чей движок
+# форматированного текста знает структуры Markdown, из которых сделан
+# предпросмотр. На системе, где установлены обе, выбор задаётся
+# -DQT_VERSION_MAJOR=5 или =6.
 if(NOT QT_VERSION_MAJOR)
     find_package(Qt6 QUIET COMPONENTS Widgets)
     if(Qt6_FOUND)
-        set(QT_VERSION_MAJOR 6 CACHE INTERNAL "The major version of Qt.")
+        set(QT_VERSION_MAJOR 6 CACHE INTERNAL "Главная версия Qt.")
     else()
-        set(QT_VERSION_MAJOR 5 CACHE INTERNAL "The major version of Qt.")
+        set(QT_VERSION_MAJOR 5 CACHE INTERNAL "Главная версия Qt.")
     endif()
 endif()
 find_package(Qt${QT_VERSION_MAJOR} 5.15 REQUIRED COMPONENTS Widgets)
 
 set(MDEDITOR_QT Qt${QT_VERSION_MAJOR})
 
-# Applies the compiler settings that are common for all the targets.
+# Применяет настройки компилятора, общие для всех целей.
 function(mdeditor_configure_target target)
     if(MSVC)
-        # /utf-8: the sources and the executable character set are UTF-8.
+        # /utf-8: наборы символов исходников и исполняемого файла — UTF-8.
         target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus)
     else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 endfunction()
 
-# Everything that does not need widgets: the Markdown converter, the
-# documents that are made of the Markdown text, and the files.
+# Всё, что не требует виджетов: конвертер Markdown, документы, которые
+# делаются из текста Markdown, и файлы.
 add_library(mdeditor_core STATIC
     src/core/document_io.cpp
     src/core/document_io.h
@@ -71,7 +73,7 @@ target_include_directories(mdeditor_core PUBLIC src)
 target_link_libraries(mdeditor_core PUBLIC ${MDEDITOR_QT}::Gui)
 mdeditor_configure_target(mdeditor_core)
 
-# The window of the program and its panels.
+# Окно программы и его панели.
 add_library(mdeditor_gui STATIC
     src/gui/main_window.cpp
     src/gui/main_window.h

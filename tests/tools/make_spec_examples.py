@@ -1,8 +1,8 @@
-"""Makes the test data from the examples of the Markdown specifications.
+"""Делает тестовые данные из примеров спецификаций Markdown.
 
-Usage: make_spec_examples.py <commonmark spec.txt> <gfm spec.txt> <converter> <output .inc>
-The converter is the development driver (mdtest): the examples that it does
-not reproduce are left out and listed.
+Использование: make_spec_examples.py <файл спецификации commonmark> <файл спецификации gfm> <конвертер> <выходной .inc>
+Конвертер — инструмент разработки (mdtest): примеры, которые он не
+воспроизводит, остаются за рамками и перечисляются.
 """
 import re
 import subprocess
@@ -24,12 +24,12 @@ def parse(path):
 
 
 def expand(text):
-    # The specifications show a tabulation as → and a space as ␣.
+    # Спецификации показывают табуляцию как → и пробел как ␣.
     return text.replace("→", "\t").replace("␣", " ")
 
 
 def normalize(html):
-    # The void elements without the slash, the way the program writes them.
+    # Пустые элементы без косой черты, как их записывает программа.
     html = re.sub(r"<(hr|br|img|input)\b([^<>]*?) />", r"<\1\2>", html)
     return html.strip("\n")
 
@@ -46,7 +46,7 @@ def literal(text):
         elif ch == "\t":
             out.append("\\t")
         elif ch == "?":
-            # Two question marks and one more character can make a trigraph.
+            # Два вопросительных знака и ещё один символ могут сделать триграф.
             out.append("\\?")
         else:
             out.append(ch)
@@ -84,22 +84,22 @@ gfm = [e for e in gfm if "(extension)" in e[0] and not e[0].startswith("Disallow
 emit(parse(spec_cm), "CommonMark")
 emit(gfm, "GFM")
 
-header = """// Generated from the examples of the CommonMark specification
-// (https://spec.commonmark.org) and of the GitHub Flavored Markdown
-// specification (https://github.github.com/gfm/). Both are published under
-// the license CC BY-SA 4.0, and so is this file.
+header = """// Сгенерировано из примеров спецификации CommonMark
+// (https://spec.commonmark.org) и спецификации GitHub Flavored Markdown
+// (https://github.github.com/gfm/). Обе опубликованы под лицензией
+// CC BY-SA 4.0, и этот файл тоже.
 //
-// Every row is one example: the Markdown text and the HTML that the
-// specification expects of it. The notation of the specification is brought
-// to the form that the program writes: <hr>, <br>, <img> and <input> have
-// no slash before the closing angle bracket. The tabulation is written as
-// \\t, so that an editor cannot replace it with spaces by mistake.
+// Каждая строка — один пример: текст Markdown и HTML, которого требует
+// спецификация. Нотация спецификации приведена к виду, который записывает
+// программа: <hr>, <br>, <img> и <input> — без косой черты перед
+// закрывающей угловой скобкой. Табуляция записана как \\t, чтобы редактор
+// не мог заменить её пробелами по ошибке.
 //
-// The examples where GitHub Flavored Markdown extends CommonMark with
-// autolinks without angle brackets are left out: the program makes links of
-// bare addresses.
+// Примеры, где GitHub Flavored Markdown расширяет CommonMark автоссылками
+// без угловых скобок, оставлены за рамками: программа делает ссылки из
+// голых адресов.
 
-//   the name of the row, the Markdown text, the HTML
+//   имя строки, текст Markdown, HTML
 """
 open(output, "w", encoding="utf-8").write(header + "\n".join(lines) + "\n")
 print("examples included:", count[0])

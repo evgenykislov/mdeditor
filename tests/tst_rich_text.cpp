@@ -25,6 +25,7 @@ using mdeditor::createRichTextDocument;
 using mdeditor::defaultTextStyle;
 using mdeditor::fitImagesToWidth;
 using mdeditor::ImageCache;
+using mdeditor::SourceLineMap;
 using mdeditor::TextStyle;
 
 namespace {
@@ -103,6 +104,7 @@ private slots:
     void blockQuote();
     void table();
     void inlineMarkup();
+    void sourceLineMap();
 
     void loadsImages();
     void loadsImageOfPathWithSpaces();
@@ -226,6 +228,53 @@ void TestRichText::inlineMarkup() {
     QCOMPARE(formatOfText(*document, QStringLiteral("ссылка")).anchorHref(),
              QStringLiteral("/%D0%B0%D0%B4%D1%80%D0%B5%D1%81"));
     QCOMPARE(fontFamilyOf(formatOfText(*document, QStringLiteral("код"))), style_.codeFontFamily);
+}
+
+void TestRichText::sourceLineMap() {
+    // Заголовок, абзац из двух строк, список, цитата и блок кода.
+    const QString markdown = QStringLiteral(
+        "# Заголовок\n"
+        "\n"
+        "Первая строка\n"
+        "вторая строка\n"
+        "\n"
+        "- пункт один\n"
+        "- пункт два\n"
+        "\n"
+        "> цитата\n"
+        "\n"
+        "```cpp\n"
+        "int a;\n"
+        "int b;\n"
+        "```\n");
+    SourceLineMap map;
+    const auto document = createRichTextDocument(markdown, QString(), style_, nullptr, &map);
+    QVERIFY(!map.empty());
+
+    // Метки в тексте документа не остаются.
+    QVERIFY(!document->toPlainText().contains(QStringLiteral("\u200B")));
+
+    // Записи упорядочены по обоим числам.
+    for (std::size_t index = 1; index < map.size(); ++index) {
+        QVERIFY(map[index].first > map[index - 1].first);
+        QVERIFY(map[index].second >= map[index - 1].second);
+    }
+
+    // Блок каждой записи содержит то, что сделано из его строки исходника.
+    const auto textOfLine = [&map, &document](int line) {
+        for (const auto& entry : map) {
+            if (entry.second == line) return document->findBlockByNumber(entry.first).text();
+        }
+        return QString();
+    };
+    QCOMPARE(textOfLine(0), QStringLiteral("Заголовок"));
+    QVERIFY(textOfLine(2).contains(QStringLiteral("Первая строка")));
+    QVERIFY(textOfLine(2).contains(QStringLiteral("вторая строка")));
+    QCOMPARE(textOfLine(5), QStringLiteral("пункт один"));
+    QCOMPARE(textOfLine(6), QStringLiteral("пункт два"));
+    QVERIFY(textOfLine(8).contains(QStringLiteral("цитата")));
+    QCOMPARE(textOfLine(11), QStringLiteral("int a;"));
+    QCOMPARE(textOfLine(12), QStringLiteral("int b;"));
 }
 
 void TestRichText::loadsImages() {

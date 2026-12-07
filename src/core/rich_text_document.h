@@ -5,11 +5,18 @@
 #include <QString>
 
 #include <memory>
+#include <utility>
+#include <vector>
 
 class QPaintDevice;
 class QTextDocument;
 
 namespace mdeditor {
+
+// Соответствие блоков документа предпросмотра строкам исходного текста
+// Markdown. Записи идут в порядке документа и упорядочены по обоим числам:
+// (номер блока, первая строка исходника этого блока).
+using SourceLineMap = std::vector<std::pair<int, int>>;
 
 // Шрифты документа, которые показывает и печатает движок форматированного
 // текста Qt.
@@ -39,10 +46,16 @@ private:
 // текста Qt. Изображения загружаются через кэш: относительный путь ищется
 // в sourceDirectory. Документом никто не владеет: владельцем становится
 // вызывающий.
+//
+// Когда lineMap не равен nullptr, документ строится с метками начала
+// блоков, которые спариваются со строками исходника и убираются из текста;
+// в карту записывается то, что получилось. Карта нужна синхронизации
+// прокрутки панелей.
 std::unique_ptr<QTextDocument> createRichTextDocument(const QString& markdown,
                                                        const QString& sourceDirectory,
                                                        const TextStyle& style,
-                                                       ImageCache* images);
+                                                       ImageCache* images,
+                                                       SourceLineMap* lineMap = nullptr);
 
 // Сжимает изображения, которые шире width, так, чтобы они в неё помещались.
 // Остальные изображения показываются в их естественном размере. Ширина

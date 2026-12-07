@@ -105,8 +105,9 @@ void DocumentIO::saveMarkdown(const QString& path, const QString& markdown) {
 std::unique_ptr<QTextDocument> DocumentIO::createPreviewDocument(const QString& markdown,
                                                                  const QString& sourceDirectory,
                                                                  const TextStyle& style,
-                                                                 ImageCache* images) {
-    return createRichTextDocument(markdown, sourceDirectory, style, images);
+                                                                 ImageCache* images,
+                                                                 SourceLineMap* lineMap) {
+    return createRichTextDocument(markdown, sourceDirectory, style, images, lineMap);
 }
 
 QString DocumentIO::renderHtml(const QString& markdown, const QString& sourceDirectory,

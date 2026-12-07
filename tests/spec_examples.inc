@@ -1,19 +1,19 @@
-// Generated from the examples of the CommonMark specification
-// (https://spec.commonmark.org) and of the GitHub Flavored Markdown
-// specification (https://github.github.com/gfm/). Both are published under
-// the license CC BY-SA 4.0, and so is this file.
+// Сгенерировано из примеров спецификации CommonMark
+// (https://spec.commonmark.org) и спецификации GitHub Flavored Markdown
+// (https://github.github.com/gfm/). Обе опубликованы под лицензией
+// CC BY-SA 4.0, и этот файл тоже.
 //
-// Every row is one example: the Markdown text and the HTML that the
-// specification expects of it. The notation of the specification is brought
-// to the form that the program writes: <hr>, <br>, <img> and <input> have
-// no slash before the closing angle bracket. The tabulation is written as
-// \t, so that an editor cannot replace it with spaces by mistake.
+// Каждая строка — один пример: текст Markdown и HTML, которого требует
+// спецификация. Нотация спецификации приведена к виду, который записывает
+// программа: <hr>, <br>, <img> и <input> — без косой черты перед
+// закрывающей угловой скобкой. Табуляция записана как \t, чтобы редактор
+// не мог заменить её пробелами по ошибке.
 //
-// The examples where GitHub Flavored Markdown extends CommonMark with
-// autolinks without angle brackets are left out: the program makes links of
-// bare addresses.
+// Примеры, где GitHub Flavored Markdown расширяет CommonMark автоссылками
+// без угловых скобок, оставлены за рамками: программа делает ссылки из
+// голых адресов.
 
-//   the name of the row, the Markdown text, the HTML
+//   имя строки, текст Markdown, HTML
     QTest::newRow("CommonMark: Tabs 1")
         << QString::fromUtf8("\tfoo\tbaz\t\tbim\n")
         << QString::fromUtf8("<pre><code>foo\tbaz\t\tbim\n</code></pre>");

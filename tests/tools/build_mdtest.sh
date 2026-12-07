@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the development driver of the Markdown converter.
+# Собирает инструмент разработки конвертера Markdown.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=${1:-$HOME/programm/mdeditor/src}

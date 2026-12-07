@@ -1,11 +1,15 @@
 #include "markdown_editor.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QFont>
 #include <QFontDatabase>
 #include <QKeyEvent>
 #include <QPalette>
+#include <QScrollBar>
 #include <QTextBlock>
 #include <QTextCharFormat>
+
+#include <algorithm>
 
 #include "core/markdown_parser.h"
 
@@ -72,6 +76,33 @@ void MarkdownEditor::highlightCurrentLine() {
     line.cursor = textCursor();
     line.cursor.clearSelection();
     setExtraSelections(QList<QTextEdit::ExtraSelection>{line});
+}
+
+double MarkdownEditor::sourceLineAtViewportMiddle() const {
+    const QTextCursor cursor = cursorForPosition(QPoint(viewport()->width() / 2,
+                                                        viewport()->height() / 2));
+    const QTextBlock block = cursor.block();
+    if (!block.isValid()) return 0.0;
+    // Насколько середина окна ушла в высоту строки: сравнение с началом
+    // строки в координатах окна, верное и для переносов, когда начало
+    // строки ушло за край.
+    QTextCursor start(block);
+    const qreal height = qMax(blockBoundingRect(block).height(), qreal(1));
+    const qreal fraction = (cursorRect(cursor).y() - cursorRect(start).y()) / height;
+    return block.blockNumber() + std::clamp(fraction, 0.0, 1.0);
+}
+
+void MarkdownEditor::centerOnSourceLine(double line) {
+    const int number = static_cast<int>(line);
+    const QTextBlock block = document()->findBlockByNumber(number);
+    if (!block.isValid()) return;
+    const double fraction = line - number;
+    // Прокрутка QPlainTextEdit идёт целыми строками: первой видимой
+    // становится та, что на пол-окна выше заданной.
+    const qreal lineHeight = qMax(blockBoundingRect(document()->firstBlock()).height(), qreal(1));
+    const int visibleLines = qMax(1, qRound(viewport()->height() / lineHeight));
+    const qreal first = number + fraction - visibleLines / 2.0;
+    verticalScrollBar()->setValue(qBound(0, qRound(first), verticalScrollBar()->maximum()));
 }
 
 }  // namespace mdeditor
